@@ -1,0 +1,29 @@
+{
+  "binary_path": "/home/alex/Mancala/ai/.worktrees/seed640-prospective-exact-oracle-feasibility-calibration/.experiment/runtime/preparation/seed640-independent-build/kalah_v1_tablebase-audit",
+  "binary_sha256": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+  "build_recipe": "g++ -std=c++17 -O3 -Wall -Wextra -Werror native/kalah_v1_tablebase/kalah_v1_tablebase.cc -o <fresh-output>",
+  "build_result": "passed",
+  "command": [
+    "/usr/bin/g++",
+    "-std=c++17",
+    "-O3",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "native/kalah_v1_tablebase/kalah_v1_tablebase.cc",
+    "-o",
+    ".experiment/runtime/preparation/seed640-independent-build/kalah_v1_tablebase-audit"
+  ],
+  "compiler": "g++ (GCC) 16.2.1 20260810",
+  "compiler_path": "/usr/bin/g++",
+  "exit_status": 0,
+  "expected_binary_sha256": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+  "failure_reasons": [],
+  "probe_started": false,
+  "production_queries": 0,
+  "schema": "seed640-independent-native-build-v1",
+  "source_path": "/home/alex/Mancala/ai/.worktrees/seed640-prospective-exact-oracle-feasibility-calibration/native/kalah_v1_tablebase/kalah_v1_tablebase.cc",
+  "source_sha256": "15547ffccaecf940c02fd9e74fc2f52db15dca9718cadbe455e08ea1f4e20956",
+  "tablebase_opened": false,
+  "working_directory": "/home/alex/Mancala/ai/.worktrees/seed640-prospective-exact-oracle-feasibility-calibration"
+}

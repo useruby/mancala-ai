@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tarfile
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +49,19 @@ EXPECTED_SOURCE_SHA256 = (
 )
 MEMORY_LIMIT_BYTES = 17_179_869_184
 WALL_LIMIT_SECONDS = 86_400
+LIFECYCLE_OUTPUTS = [
+    "authorization.json",
+    "calibration-output/results.json",
+    "calibration-output/primary-results.jsonl",
+    "calibration-output/rebuilt-results.jsonl",
+    "calibration-output/independent-build/kalah_v1_tablebase",
+]
+LIFECYCLE_PUBLICATION_OUTPUTS = [
+    "authorization.json",
+    "calibration-output/results.json",
+    "calibration-output/primary-results.jsonl",
+    "calibration-output/rebuilt-results.jsonl",
+]
 
 
 def _canonical_json(value: Any) -> bytes:
@@ -56,6 +70,13 @@ def _canonical_json(value: Any) -> bytes:
 
 def _sha256(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
+
+
+def _registered_path(input_artifacts: dict[str, str], suffix: str) -> Path:
+    matches = [Path(path) for path in input_artifacts if path.endswith(suffix)]
+    if len(matches) != 1:
+        raise ValueError(f"seed640_registered_input_path_not_unique:{suffix}")
+    return matches[0]
 
 
 def _create_only_json(path: Path, value: Any) -> None:
@@ -243,54 +264,153 @@ def _optimal_actions(margins: dict[int, int]) -> list[int]:
 
 
 def _root_tablebase_rows(
-    binary: Path, tablebase: Path, states: list[dict[str, Any]]
+    binary: Path,
+    tablebase: Path,
+    states: list[dict[str, Any]],
+    record_path: Path,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     from ml.alphazero_lite.native_exact_root_tablebase import NativeExactRootTablebase
 
-    start = time.perf_counter()
-    oracle = NativeExactRootTablebase(binary, tablebase)
-    process_startup_ms = (time.perf_counter() - start) * 1000.0
-    prewarm_start = time.perf_counter()
-    oracle.warm()
-    prewarm_ms = (time.perf_counter() - prewarm_start) * 1000.0
-    process = oracle.process
-    high_water = _proc_high_water_bytes(process.pid)
     rows = []
-    try:
-        for item in states:
-            game = KalahGame.from_state(item["state"])
-            query_start = time.perf_counter()
-            margins = oracle.root_action_margins(
-                game, perspective_player=game.current_player
+    process_startup_ms = 0.0
+    prewarm_ms = 0.0
+    high_water = 0
+    oracle = None
+    record_path.parent.mkdir(parents=True, exist_ok=True)
+    with record_path.open("xb") as records_stream:
+        started = time.perf_counter()
+        try:
+            oracle = NativeExactRootTablebase(binary, tablebase)
+            process_startup_ms = (time.perf_counter() - started) * 1000.0
+            records_stream.write(
+                (
+                    json.dumps(
+                        {
+                            "record_type": "process_started",
+                            "process_startup_ms": process_startup_ms,
+                        },
+                        sort_keys=True,
+                        separators=(",", ":"),
+                    )
+                    + "\n"
+                ).encode()
             )
-            query_ms = (time.perf_counter() - query_start) * 1000.0
-            _validate_margins(game, margins)
-            rows.append(
-                {
+            records_stream.flush()
+            os.fsync(records_stream.fileno())
+            prewarm_start = time.perf_counter()
+            oracle.warm()
+            prewarm_ms = (time.perf_counter() - prewarm_start) * 1000.0
+            process = oracle.process
+            high_water = _proc_high_water_bytes(process.pid)
+            combined_high_water = high_water + _proc_resident_bytes(os.getpid())
+            records_stream.write(
+                (
+                    json.dumps(
+                        {
+                            "record_type": "tablebase_prewarmed",
+                            "tablebase_prewarm_ms": prewarm_ms,
+                            "native_peak_rss_bytes": high_water,
+                            "combined_peak_rss_bytes": combined_high_water,
+                        },
+                        sort_keys=True,
+                        separators=(",", ":"),
+                    )
+                    + "\n"
+                ).encode()
+            )
+            records_stream.flush()
+            os.fsync(records_stream.fileno())
+            for item in states:
+                game = KalahGame.from_state(item["state"])
+                query_start = time.perf_counter()
+                try:
+                    margins = oracle.root_action_margins(
+                        game, perspective_player=game.current_player
+                    )
+                except BaseException as error:
+                    elapsed_ms = (time.perf_counter() - query_start) * 1000.0
+                    records_stream.write(
+                        (
+                            json.dumps(
+                                {
+                                    "record_type": "query_failure",
+                                    "population_index": item["population_index"],
+                                    "canonical_identity": item["canonical_identity"],
+                                    "query_elapsed_ms": elapsed_ms,
+                                    "error_type": type(error).__name__,
+                                    "error_message": str(error),
+                                },
+                                sort_keys=True,
+                                separators=(",", ":"),
+                            )
+                            + "\n"
+                        ).encode()
+                    )
+                    records_stream.flush()
+                    os.fsync(records_stream.fileno())
+                    raise
+                query_ms = (time.perf_counter() - query_start) * 1000.0
+                high_water = max(high_water, _proc_high_water_bytes(process.pid))
+                combined_high_water = max(
+                    combined_high_water,
+                    high_water + _proc_resident_bytes(os.getpid()),
+                )
+                margin_values_are_exact_ints = all(
+                    type(value) is int for value in margins.values()
+                )
+                row = {
+                    "record_type": "root_action_margins",
                     "population_index": item["population_index"],
                     "canonical_identity": item["canonical_identity"],
                     "active_pit_stones": item["active_pit_stones"],
                     "legal_actions": item["legal_actions"],
                     "action_margins": {str(k): margins[k] for k in sorted(margins)},
-                    "optimal_actions": _optimal_actions(margins),
-                    "best_margin": max(margins.values()),
+                    "optimal_actions": _optimal_actions(margins)
+                    if margins and margin_values_are_exact_ints
+                    else [],
+                    "best_margin": max(margins.values())
+                    if margins and margin_values_are_exact_ints
+                    else None,
                     "query_elapsed_ms": query_ms,
-                    "per_action_amortized_ms": query_ms / len(margins),
+                    "per_action_amortized_ms": query_ms / len(margins)
+                    if margins
+                    else None,
+                    "complete_legal_action_coverage": set(margins)
+                    == set(game.possible_moves()),
+                    "all_margins_integer": margin_values_are_exact_ints,
+                    "native_peak_rss_bytes": high_water,
+                    "combined_peak_rss_bytes": combined_high_water,
                 }
-            )
-            high_water = max(high_water, _proc_high_water_bytes(process.pid))
-    finally:
-        oracle.close()
+                rows.append(row)
+                records_stream.write(
+                    (
+                        json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n"
+                    ).encode()
+                )
+                records_stream.flush()
+                os.fsync(records_stream.fileno())
+                _validate_margins(game, margins)
+        finally:
+            if oracle is not None:
+                oracle.close()
     return (
         {
             "process_startup_ms": process_startup_ms,
             "tablebase_prewarm_ms": prewarm_ms,
             "native_peak_rss_bytes": high_water,
+            "combined_peak_rss_bytes": combined_high_water,
             "native_queries": len(rows),
             "legal_action_queries": sum(len(row["legal_actions"]) for row in rows),
         },
         rows,
     )
+
+
+def _proc_resident_bytes(pid: int) -> int:
+    for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+        if line.startswith("VmRSS:"):
+            return int(line.split()[1]) * 1024
+    raise RuntimeError("supervisor_resident_memory_unavailable")
 
 
 def _proc_high_water_bytes(pid: int) -> int:
@@ -359,10 +479,10 @@ def readiness_check(worktree: Path, output_path: Path) -> dict[str, Any]:
         raise ValueError("seed640_readiness_cohort_size_invalid")
     source = worktree / "native/kalah_v1_tablebase/kalah_v1_tablebase.cc"
     build_script = worktree / "native/kalah_v1_tablebase/build.sh"
-    native = Path(
-        "/home/alex/Mancala/ai/.tmp/kalah_v1_tablebase_build/kalah_v1_tablebase"
+    native = _registered_path(
+        registration["input_artifacts"], "/kalah_v1_tablebase_build/kalah_v1_tablebase"
     )
-    tablebase = Path("/home/alex/Mancala/ai/.tmp/kalah_v1_21.kvtb")
+    tablebase = _registered_path(registration["input_artifacts"], "/kalah_v1_21.kvtb")
     identities = {
         "native_sha256": hashlib.sha256(native.read_bytes()).hexdigest(),
         "tablebase_sha256": hashlib.sha256(tablebase.read_bytes()).hexdigest(),
@@ -384,13 +504,103 @@ def readiness_check(worktree: Path, output_path: Path) -> dict[str, Any]:
     )
     if abs(float(prewarm.get("prewarm_ms", -1)) - 3877.884216) > 1e-6:
         raise ValueError("seed640_seed559_prewarm_unit_or_value_mismatch")
+    runtime_identity = registration["runtime_identity"]
     compiler = shutil.which("g++")
     zstd = shutil.which("zstd")
-    if compiler is None or zstd is None:
-        raise RuntimeError("seed640_required_compiler_or_zstd_missing")
+    git = shutil.which("git")
+    gh = shutil.which("gh")
+    if compiler is None or zstd is None or git is None or gh is None:
+        raise RuntimeError("seed640_registered_runtime_executable_missing")
+    zstd_version = subprocess.run(
+        [zstd, "--version"], check=True, capture_output=True, text=True
+    ).stdout.splitlines()[0]
+    git_version = subprocess.run(
+        [git, "--version"], check=True, capture_output=True, text=True
+    ).stdout.strip()
+    gh_version = subprocess.run(
+        [gh, "--version"], check=True, capture_output=True, text=True
+    ).stdout.splitlines()[0]
+    if (
+        compiler != runtime_identity["compiler_path"]
+        or zstd != runtime_identity["zstd_path"]
+        or zstd_version != runtime_identity["zstd_version"]
+        or git != runtime_identity["git_path"]
+        or git_version != runtime_identity["git_version"]
+        or gh != runtime_identity["gh_path"]
+        or gh_version != runtime_identity["gh_version"]
+        or sys.executable != runtime_identity["python_executable"]
+        or platform.python_version() != runtime_identity["python_version"]
+        or platform.platform() != runtime_identity["platform"]
+    ):
+        raise RuntimeError("seed640_registered_runtime_identity_mismatch")
+    for required_path in (
+        sys.executable,
+        compiler,
+        zstd,
+        git,
+        gh,
+        str(native),
+        str(tablebase),
+    ):
+        if not Path(required_path).is_file() or not os.access(required_path, os.X_OK):
+            if required_path == str(tablebase):
+                if not Path(required_path).is_file():
+                    raise RuntimeError(
+                        f"seed640_required_input_missing:{required_path}"
+                    )
+            else:
+                raise RuntimeError(
+                    f"seed640_required_executable_missing:{required_path}"
+                )
     compiler_version = subprocess.run(
         [compiler, "--version"], check=True, capture_output=True, text=True
     ).stdout.splitlines()[0]
+    build_audit_path = (
+        worktree / registration["population_identity"]["independent_build_audit_path"]
+    )
+    build_audit = json.loads(build_audit_path.read_bytes())
+    build_output = Path(build_audit["binary_path"])
+    expected_build_command = [
+        runtime_identity["compiler_path"],
+        "-std=c++17",
+        "-O3",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "native/kalah_v1_tablebase/kalah_v1_tablebase.cc",
+        "-o",
+        ".experiment/runtime/preparation/seed640-independent-build/kalah_v1_tablebase-audit",
+    ]
+    if (
+        build_audit.get("build_result") != "passed"
+        or build_audit.get("exit_status") != 0
+        or build_audit.get("command") != expected_build_command
+        or build_audit.get("working_directory") != str(worktree)
+        or build_audit.get("source_sha256") != EXPECTED_SOURCE_SHA256
+        or build_audit.get("binary_path")
+        != str(
+            worktree
+            / ".experiment/runtime/preparation/seed640-independent-build/kalah_v1_tablebase-audit"
+        )
+        or build_audit.get("binary_sha256") != EXPECTED_NATIVE_SHA256
+        or hashlib.sha256(build_output.read_bytes()).hexdigest()
+        != EXPECTED_NATIVE_SHA256
+        or build_audit.get("compiler") != runtime_identity["compiler_version"]
+        or build_audit.get("compiler_path") != runtime_identity["compiler_path"]
+        or build_audit.get("probe_started") is not False
+        or build_audit.get("tablebase_opened") is not False
+        or build_audit.get("production_queries") != 0
+        or hashlib.sha256(build_audit_path.read_bytes()).hexdigest()
+        != registration["population_identity"]["independent_build_audit_sha256"]
+    ):
+        raise ValueError("seed640_independent_build_audit_invalid")
+    freeze_spec_path = (
+        worktree / registration["population_identity"]["freeze_spec_template_path"]
+    )
+    recorded_freeze_spec = json.loads(freeze_spec_path.read_bytes())
+    expected_freeze_spec = build_freeze_spec(worktree)
+    if recorded_freeze_spec != expected_freeze_spec:
+        raise ValueError("seed640_freeze_spec_template_mismatch")
     free_disk = shutil.disk_usage(output_path.parent).free
     required_disk = registration["resource_budgets"].get(
         "minimum_free_disk_bytes", 2_147_483_648
@@ -406,6 +616,11 @@ def readiness_check(worktree: Path, output_path: Path) -> dict[str, Any]:
         "seed559_native_binary_and_tablebase_authenticated": True,
         "native_identities": identities,
         "compiler_version": compiler_version,
+        "zstd_version": zstd_version,
+        "git_version": git_version,
+        "gh_version": gh_version,
+        "python_executable": sys.executable,
+        "python_version": platform.python_version(),
         "platform": platform.platform(),
         "zstd_available": True,
         "free_disk_bytes": free_disk,
@@ -413,6 +628,23 @@ def readiness_check(worktree: Path, output_path: Path) -> dict[str, Any]:
         "calibration_cohort_sha256": hashlib.sha256(
             cohort_path.read_bytes()
         ).hexdigest(),
+        "freeze_spec_template_sha256": hashlib.sha256(
+            freeze_spec_path.read_bytes()
+        ).hexdigest(),
+        "independent_build_audit_sha256": hashlib.sha256(
+            build_audit_path.read_bytes()
+        ).hexdigest(),
+        "freeze_spec_template_validated": True,
+        "lifecycle_environment_validated": registration["execution_environment"],
+        "required_executables": {
+            "python": sys.executable,
+            "compiler": compiler,
+            "zstd": zstd,
+            "git": git,
+            "gh": gh,
+            "historical_native_probe": str(native),
+            "tier21_tablebase": str(tablebase),
+        },
         "registered_input_artifacts": observed_inputs,
         "preliminary_independent_rules_compatibility_audit": "reported complete and accepted by independent reviewer before this registration preparation",
         "seed559_historical_prewarm_ms": float(prewarm["prewarm_ms"]),
@@ -424,82 +656,247 @@ def readiness_check(worktree: Path, output_path: Path) -> dict[str, Any]:
     return report
 
 
+def record_independent_build(worktree: Path, output_path: Path) -> dict[str, Any]:
+    """Independently build/authenticate the executable without launching it."""
+    worktree = worktree.resolve(strict=True)
+    registration, registration_path = load_worktree_registration(worktree)
+    if registration_path != REGISTRATION_PATH:
+        raise ValueError("seed640_build_audit_registration_path_invalid")
+    compiler = shutil.which("g++")
+    if (
+        compiler is None
+        or compiler != registration["runtime_identity"]["compiler_path"]
+    ):
+        raise ValueError("seed640_build_audit_compiler_path_mismatch")
+    source = worktree / "native/kalah_v1_tablebase/kalah_v1_tablebase.cc"
+    relative_binary = Path(
+        ".experiment/runtime/preparation/seed640-independent-build/kalah_v1_tablebase-audit"
+    )
+    binary = worktree / relative_binary
+    if binary.exists() or binary.is_symlink():
+        raise FileExistsError("seed640_independent_build_output_already_exists")
+    source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    compiler_version = subprocess.run(
+        [compiler, "--version"], check=True, capture_output=True, text=True
+    ).stdout.splitlines()[0]
+    command = [
+        compiler,
+        "-std=c++17",
+        "-O3",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "native/kalah_v1_tablebase/kalah_v1_tablebase.cc",
+        "-o",
+        relative_binary.as_posix(),
+    ]
+    binary.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(command, cwd=worktree, check=True, capture_output=True)
+    binary_digest = hashlib.sha256(binary.read_bytes()).hexdigest()
+    failure_reasons = []
+    if source_digest != EXPECTED_SOURCE_SHA256:
+        failure_reasons.append("registered_source_sha256_mismatch")
+    if binary_digest != EXPECTED_NATIVE_SHA256:
+        failure_reasons.append("rebuilt_binary_sha256_differs_from_historical_probe")
+    if compiler_version != registration["runtime_identity"]["compiler_version"]:
+        failure_reasons.append("registered_compiler_version_mismatch")
+    report = {
+        "schema": "seed640-independent-native-build-v1",
+        "build_result": "passed" if not failure_reasons else "failed",
+        "failure_reasons": failure_reasons,
+        "exit_status": 0,
+        "compiler_path": compiler,
+        "compiler": compiler_version,
+        "command": command,
+        "working_directory": str(worktree),
+        "source_path": str(source),
+        "source_sha256": source_digest,
+        "binary_path": str(binary),
+        "binary_sha256": binary_digest,
+        "expected_binary_sha256": EXPECTED_NATIVE_SHA256,
+        "build_recipe": registration["oracle_identity"]["build_recipe"],
+        "probe_started": False,
+        "tablebase_opened": False,
+        "production_queries": 0,
+    }
+    _create_only_json(output_path, report)
+    if report["build_result"] != "passed":
+        raise ValueError("seed640_independent_native_build_hash_or_compiler_mismatch")
+    return report
+
+
+def build_freeze_spec(worktree: Path) -> dict[str, Any]:
+    """Build the exact post-merge lifecycle freeze configuration."""
+    worktree = worktree.resolve(strict=True)
+    registration, registration_path = load_worktree_registration(worktree)
+    if registration_path != REGISTRATION_PATH:
+        raise ValueError("seed640_freeze_template_registration_path_invalid")
+    compiler = shutil.which("g++")
+    zstd = shutil.which("zstd")
+    git = shutil.which("git")
+    gh = shutil.which("gh")
+    if compiler is None or zstd is None or git is None or gh is None:
+        raise RuntimeError("seed640_freeze_template_executable_missing")
+    compiler_version = subprocess.run(
+        [compiler, "--version"], check=True, capture_output=True, text=True
+    ).stdout.splitlines()[0]
+    zstd_version = subprocess.run(
+        [zstd, "--version"], check=True, capture_output=True, text=True
+    ).stdout.splitlines()[0]
+    git_version = subprocess.run(
+        [git, "--version"], check=True, capture_output=True, text=True
+    ).stdout.strip()
+    gh_version = subprocess.run(
+        [gh, "--version"], check=True, capture_output=True, text=True
+    ).stdout.splitlines()[0]
+    runtime = registration["runtime_identity"]
+    if (
+        sys.executable != runtime["python_executable"]
+        or platform.python_version() != runtime["python_version"]
+        or compiler != runtime["compiler_path"]
+        or compiler_version != runtime["compiler_version"]
+        or zstd != runtime["zstd_path"]
+        or platform.platform() != runtime["platform"]
+        or git != runtime["git_path"]
+        or git_version != runtime["git_version"]
+        or gh != runtime["gh_path"]
+        or gh_version != runtime["gh_version"]
+    ):
+        raise ValueError("seed640_freeze_template_runtime_identity_mismatch")
+    attempt_id = "attempt-0001"
+    attempt_dir = worktree / ".experiment/runtime/attempts" / attempt_id
+    return {
+        "attempt_id": attempt_id,
+        "command": [
+            sys.executable,
+            "-m",
+            "ml.alphazero_lite.seed640_exact_oracle_calibration",
+            "run",
+            "--attempt-dir",
+            str(attempt_dir),
+        ],
+        "configuration": {
+            "execution_scope": registration["execution_scope"],
+            "calibration_cohort_sha256": registration["population_identity"][
+                "calibration_cohort_sha256"
+            ],
+            "native_sha256": registration["oracle_identity"]["native_sha256"],
+            "tablebase_sha256": registration["oracle_identity"]["tablebase_sha256"],
+            "tablebase_format": registration["oracle_identity"]["tablebase_format"],
+            "compiler": compiler_version,
+            "platform": platform.platform(),
+            "exact_objective": registration["oracle_identity"]["objective"],
+            "execution_environment": registration["execution_environment"],
+        },
+        "runtime_versions": {
+            "python_executable": sys.executable,
+            "python_version": platform.python_version(),
+            "git_path": git,
+            "git_version": git_version,
+            "gh_path": gh,
+            "gh_version": gh_version,
+            "compiler_path": compiler,
+            "compiler": compiler_version,
+            "zstd_path": zstd,
+            "zstd_version": zstd_version,
+        },
+        "device": {
+            "kind": "cpu",
+            "architecture": platform.machine(),
+            "platform": platform.platform(),
+        },
+        "worker_count": registration["resource_budgets"]["worker_count"],
+        "expected_runtime_seconds": registration["resource_budgets"][
+            "expected_runtime_seconds"
+        ],
+        "wall_time_limit_seconds": registration["resource_budgets"][
+            "wall_time_limit_seconds"
+        ],
+        "minimum_free_disk_bytes": registration["resource_budgets"][
+            "minimum_free_disk_bytes"
+        ],
+        "outputs": LIFECYCLE_OUTPUTS,
+        "input_artifacts": registration["input_artifacts"],
+        "random_seeds": registration["random_seeds"],
+        "additional_resource_limits": {
+            "cpu_time_seconds": registration["resource_budgets"][
+                "cpu_time_limit_seconds"
+            ],
+            "address_space_bytes": registration["resource_budgets"][
+                "process_rss_limit_bytes"
+            ],
+            "output_storage_bytes": registration["resource_budgets"][
+                "output_and_temporary_storage_limit_bytes"
+            ],
+        },
+        "publication_outputs": LIFECYCLE_PUBLICATION_OUTPUTS,
+        "environment": registration["execution_environment"],
+    }
+
+
 def run_calibration(attempt_dir: Path) -> dict[str, Any]:
     """Execute only after owner-merge authorization and lifecycle prelaunch checks."""
-    from ml.alphazero_lite.seed640_authorization import authorize_execution
+    from ml.alphazero_lite.seed640_authorization import validate_attempt
 
     attempt_dir = attempt_dir.resolve(strict=True)
-    worktree = attempt_dir.parents[3]
-    registration, registration_path = load_worktree_registration(worktree)
-    if (
-        registration_path != REGISTRATION_PATH
-        or registration["experiment_id"] != EXPERIMENT_ID
-    ):
-        raise PermissionError("seed640_registration_identity_mismatch")
-    source_commit = subprocess.run(
-        ["git", "-C", str(worktree), "rev-parse", "HEAD"],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
-    authorization = authorize_execution(worktree / registration_path, source_commit)
-    attempt_manifest = json.loads((attempt_dir / "manifest.json").read_bytes())
-    frozen_configuration = attempt_manifest.get("configuration", {})
-    frozen_resource_budget = attempt_manifest.get("resource_budget", {})
-    registered_resources = registration["resource_budgets"]
-    expected_command = [
-        sys.executable,
-        "-m",
-        "ml.alphazero_lite.seed640_exact_oracle_calibration",
-        "run",
-        "--attempt-dir",
-        str(attempt_dir),
-    ]
-    if (
-        attempt_dir.name != "attempt-0001"
-        or attempt_manifest.get("source_commit") != source_commit
-        or attempt_manifest.get("command") != expected_command
-        or attempt_manifest.get("worker_count") != 1
-        or attempt_manifest.get("resource_budget", {}).get("wall_time_limit_seconds")
-        != WALL_LIMIT_SECONDS
-        or frozen_resource_budget.get("minimum_free_disk_bytes")
-        != registered_resources["minimum_free_disk_bytes"]
-        or frozen_resource_budget.get("additional_limits", {}).get("cpu_time_seconds")
-        != registered_resources["cpu_time_limit_seconds"]
-        or frozen_resource_budget.get("additional_limits", {}).get(
-            "address_space_bytes"
-        )
-        != registered_resources["process_rss_limit_bytes"]
-        or frozen_resource_budget.get("additional_limits", {}).get(
-            "output_storage_bytes"
-        )
-        != registered_resources["output_and_temporary_storage_limit_bytes"]
-        or attempt_manifest.get("input_artifacts") != registration["input_artifacts"]
-        or attempt_manifest.get("random_seeds") != []
-        or attempt_manifest.get("output_paths")
-        != ["authorization.json", "calibration-output"]
-        or attempt_manifest.get("publication_outputs")
-        != ["authorization.json", "calibration-output/results.json"]
-        or attempt_manifest.get("device", {}).get("kind") != "cpu"
-        or frozen_configuration.get("execution_scope")
-        != registration["execution_scope"]
-        or frozen_configuration.get("calibration_cohort_sha256")
-        != registration["population_identity"]["calibration_cohort_sha256"]
-        or frozen_configuration.get("native_sha256")
-        != registration["oracle_identity"]["native_sha256"]
-        or frozen_configuration.get("tablebase_sha256")
-        != registration["oracle_identity"]["tablebase_sha256"]
-        or frozen_configuration.get("tablebase_format") != "KVTB1"
-        or frozen_configuration.get("compiler")
-        != registration["oracle_identity"]["compiler"]
-        or frozen_configuration.get("platform")
-        != registration["oracle_identity"]["platform"]
-        or frozen_configuration.get("exact_objective")
-        != registration["oracle_identity"]["objective"]
-    ):
-        raise PermissionError("seed640_lifecycle_freeze_scope_mismatch")
+    binding = validate_attempt(attempt_dir, purpose="execute")
+    registration = load_worktree_registration(attempt_dir.parents[3])[0]
+    authorization = binding["execution_binding"]
     _create_only_json(attempt_dir / "authorization.json", authorization)
 
+    try:
+        return _execute_authorized_calibration(attempt_dir, registration, authorization)
+    except BaseException as error:
+        evidence = attempt_dir / "calibration-output"
+        _create_only_json(
+            attempt_dir / "failure.json",
+            {
+                "schema": "seed640-calibration-failure-v1",
+                "experiment_id": EXPERIMENT_ID,
+                "attempt_id": attempt_dir.name,
+                "source_commit": binding["manifest"]["source_commit"],
+                "authorization": authorization,
+                "error_type": type(error).__name__,
+                "error_message": str(error),
+                "failed_at": datetime.now(timezone.utc).isoformat(),
+                "primary_records_completed": _jsonl_count(
+                    evidence / "primary-results.jsonl", "root_action_margins"
+                ),
+                "rebuilt_records_completed": _jsonl_count(
+                    evidence / "rebuilt-results.jsonl", "root_action_margins"
+                ),
+                "primary_process_started": _jsonl_count(
+                    evidence / "primary-results.jsonl", "process_started"
+                )
+                > 0,
+                "primary_tablebase_prewarm_completed": _jsonl_count(
+                    evidence / "primary-results.jsonl", "tablebase_prewarmed"
+                )
+                > 0,
+                "production_state_queries_completed": _jsonl_count(
+                    evidence / "primary-results.jsonl", "root_action_margins"
+                ),
+            },
+        )
+        raise
+
+
+def _jsonl_count(path: Path, record_type: str) -> int:
+    if not path.is_file():
+        return 0
+    return sum(
+        json.loads(line).get("record_type") == record_type
+        for line in path.read_text().splitlines()
+        if line.strip()
+    )
+
+
+def _execute_authorized_calibration(
+    attempt_dir: Path,
+    registration: dict[str, Any],
+    authorization: dict[str, Any],
+) -> dict[str, Any]:
+    root = attempt_dir.parents[3]
     budget = registration["resource_budgets"]
     resource.setrlimit(
         resource.RLIMIT_CPU,
@@ -510,12 +907,13 @@ def run_calibration(attempt_dir: Path) -> dict[str, Any]:
         (budget["process_rss_limit_bytes"], budget["process_rss_limit_bytes"]),
     )
     started = time.perf_counter()
+    self_usage_before = resource.getrusage(resource.RUSAGE_SELF)
+    child_usage_before = resource.getrusage(resource.RUSAGE_CHILDREN)
     inputs = registration["input_artifacts"]
     for raw_path, expected in inputs.items():
         if artifact_sha256(Path(raw_path)) != expected:
             raise ValueError(f"seed640_registered_input_mismatch:{raw_path}")
 
-    root = worktree
     evidence = (
         root / "docs/data/seed640-prospective-exact-oracle-feasibility-calibration"
     )
@@ -555,18 +953,25 @@ def run_calibration(attempt_dir: Path) -> dict[str, Any]:
         != registration["population_identity"]["selected_inventory_sha256"]
     ):
         raise ValueError("seed640_upstream_population_evidence_invalid")
-    archive = Path(
-        "/home/alex/mancala-ai-experiment-archives/seed636-prospective-population--attempt-0001.tar.zst"
+    archive = _registered_path(
+        registration["input_artifacts"],
+        "seed636-prospective-population--attempt-0001.tar.zst",
+    )
+    source_population = _read_seed636_population(archive)
+    if _selection_records(selected_manifest, source_population) != states:
+        raise ValueError("seed640_cohort_reconstruction_mismatch")
+    legal_actions_all_512 = sum(
+        len(row["legal_actions"]) for row in source_population["selection"]["states"]
     )
     if (
-        _selection_records(selected_manifest, _read_seed636_population(archive))
-        != states
+        legal_actions_all_512
+        != registration["population_identity"]["full_population_legal_action_pairs"]
     ):
-        raise ValueError("seed640_cohort_reconstruction_mismatch")
-    native = Path(
-        "/home/alex/Mancala/ai/.tmp/kalah_v1_tablebase_build/kalah_v1_tablebase"
+        raise ValueError("seed640_full_population_action_inventory_mismatch")
+    native = _registered_path(
+        registration["input_artifacts"], "/kalah_v1_tablebase_build/kalah_v1_tablebase"
     )
-    tablebase = Path("/home/alex/Mancala/ai/.tmp/kalah_v1_21.kvtb")
+    tablebase = _registered_path(registration["input_artifacts"], "/kalah_v1_21.kvtb")
     source = root / "native/kalah_v1_tablebase/kalah_v1_tablebase.cc"
     oracle_identity = registration["oracle_identity"]
     compiler = shutil.which("g++")
@@ -592,9 +997,17 @@ def run_calibration(attempt_dir: Path) -> dict[str, Any]:
         output_dir / "independent-build/kalah_v1_tablebase",
         oracle_identity["compiler"],
     )
-    primary_runtime, primary_rows = _root_tablebase_rows(native, tablebase, states)
+    primary_runtime, primary_rows = _root_tablebase_rows(
+        native,
+        tablebase,
+        states,
+        output_dir / "primary-results.jsonl",
+    )
     rebuilt_runtime, rebuilt_rows = _root_tablebase_rows(
-        output_dir / "independent-build/kalah_v1_tablebase", tablebase, states
+        output_dir / "independent-build/kalah_v1_tablebase",
+        tablebase,
+        states,
+        output_dir / "rebuilt-results.jsonl",
     )
     for primary, rebuilt in zip(primary_rows, rebuilt_rows, strict=True):
         if (
@@ -604,12 +1017,9 @@ def run_calibration(attempt_dir: Path) -> dict[str, Any]:
         ):
             raise ValueError("independently_rebuilt_solver_disagreement")
 
-    legal_actions_all_512 = sum(
-        len(row["legal_actions"])
-        for row in _read_seed636_population(archive)["selection"]["states"]
-    )
     root_latencies = sorted(row["query_elapsed_ms"] for row in primary_rows)
     mean_root_query_ms = sum(root_latencies) / len(root_latencies)
+    median_root_query_ms = root_latencies[(len(root_latencies) - 1) // 2]
     p95_root_query_ms = root_latencies[int((len(root_latencies) - 1) * 0.95)]
     mean_root_actions = sum(len(row["legal_actions"]) for row in states) / len(states)
     # One root request returns every legal action margin. Project 512 such root
@@ -621,14 +1031,38 @@ def run_calibration(attempt_dir: Path) -> dict[str, Any]:
     projected_full_ms = (
         primary_runtime["process_startup_ms"]
         + primary_runtime["tablebase_prewarm_ms"]
-        + 512 * p95_root_query_ms * 1.25
-    )
+        + 512 * p95_root_query_ms
+    ) * 1.25
     elapsed_seconds = time.perf_counter() - started
+    self_usage_after = resource.getrusage(resource.RUSAGE_SELF)
+    child_usage_after = resource.getrusage(resource.RUSAGE_CHILDREN)
+    supervisor_peak_rss_bytes = self_usage_after.ru_maxrss * 1024
     peak_rss = max(
-        primary_runtime["native_peak_rss_bytes"],
-        rebuilt_runtime["native_peak_rss_bytes"],
-        resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024,
+        primary_runtime["combined_peak_rss_bytes"],
+        rebuilt_runtime["combined_peak_rss_bytes"],
+        supervisor_peak_rss_bytes
+        + max(
+            primary_runtime["native_peak_rss_bytes"],
+            rebuilt_runtime["native_peak_rss_bytes"],
+        ),
     )
+    cpu_seconds = (
+        self_usage_after.ru_utime
+        + self_usage_after.ru_stime
+        - self_usage_before.ru_utime
+        - self_usage_before.ru_stime
+        + child_usage_after.ru_utime
+        + child_usage_after.ru_stime
+        - child_usage_before.ru_utime
+        - child_usage_before.ru_stime
+    )
+    pre_summary_paths = [
+        attempt_dir / "authorization.json",
+        output_dir / "primary-results.jsonl",
+        output_dir / "rebuilt-results.jsonl",
+        output_dir / "independent-build/kalah_v1_tablebase",
+    ]
+    pre_summary_output_bytes = sum(path.stat().st_size for path in pre_summary_paths)
     result = {
         "schema": "seed640-exact-oracle-calibration-results-v1",
         "experiment_id": EXPERIMENT_ID,
@@ -644,14 +1078,32 @@ def run_calibration(attempt_dir: Path) -> dict[str, Any]:
         "independent_solver_agreement": True,
         "total_execution_seconds": elapsed_seconds,
         "peak_rss_bytes": peak_rss,
+        "resource_measurements": {
+            "cpu_seconds": cpu_seconds,
+            "supervisor_peak_rss_bytes": supervisor_peak_rss_bytes,
+            "primary_native_peak_rss_bytes": primary_runtime["native_peak_rss_bytes"],
+            "rebuilt_native_peak_rss_bytes": rebuilt_runtime["native_peak_rss_bytes"],
+            "primary_combined_peak_rss_bytes": primary_runtime[
+                "combined_peak_rss_bytes"
+            ],
+            "rebuilt_combined_peak_rss_bytes": rebuilt_runtime[
+                "combined_peak_rss_bytes"
+            ],
+            "measured_peak_rss_bytes": peak_rss,
+            "pre_summary_output_bytes": pre_summary_output_bytes,
+            "within_registered_cpu_limit": cpu_seconds
+            <= budget["cpu_time_limit_seconds"],
+        },
         "full_512_state_projection": {
             "registered_wall_budget_seconds": WALL_LIMIT_SECONDS,
+            "registered_legal_state_action_pairs": 2003,
             "legal_actions_in_population": legal_actions_all_512,
             "sample_mean_root_query_ms": mean_root_query_ms,
+            "sample_median_root_query_ms": median_root_query_ms,
             "sample_p95_root_query_ms": p95_root_query_ms,
             "sample_mean_legal_actions_per_root": mean_root_actions,
             "sample_mean_amortized_per_action_ms": mean_action_ms,
-            "projection_formula": "startup + prewarm + 512 * sample_p95_root_query * 1.25",
+            "projection_formula": "(startup + prewarm + 512 * sample_p95_root_query) * 1.25",
             "projected_wall_seconds": projected_full_ms / 1000.0,
             "within_24_hour_budget": projected_full_ms <= WALL_LIMIT_SECONDS * 1000,
             "memory_projection_bytes": peak_rss,
@@ -665,8 +1117,9 @@ def run_calibration(attempt_dir: Path) -> dict[str, Any]:
         "research_workload_scope": "only the 20 registered states; no other root queried",
     }
     _create_only_json(output_dir / "results.json", result)
-    output_bytes = sum(
-        path.stat().st_size for path in output_dir.rglob("*") if path.is_file()
+    output_bytes = (
+        sum(path.stat().st_size for path in output_dir.rglob("*") if path.is_file())
+        + (attempt_dir / "authorization.json").stat().st_size
     )
     if output_bytes > budget["output_and_temporary_storage_limit_bytes"]:
         raise RuntimeError("calibration_output_exceeds_registered_storage_limit")
@@ -674,6 +1127,8 @@ def run_calibration(attempt_dir: Path) -> dict[str, Any]:
         raise RuntimeError("projected_512_state_oracle_runtime_exceeds_24_hours")
     if not result["full_512_state_projection"]["within_memory_budget"]:
         raise RuntimeError("calibration_memory_exceeds_registered_limit")
+    if not result["resource_measurements"]["within_registered_cpu_limit"]:
+        raise RuntimeError("calibration_cpu_time_exceeds_registered_limit")
     return result
 
 
@@ -694,52 +1149,13 @@ def freeze_calibration(worktree: Path, spec_path: Path) -> dict[str, str]:
     ).stdout.strip()
     authorization = authorize_execution(worktree / registration_path, source_commit)
     spec = json.loads(spec_path.read_bytes())
-    expected_attempt = spec.get("attempt_id")
-    expected_dir = worktree / ".experiment/runtime/attempts" / str(expected_attempt)
-    expected_command = [
-        sys.executable,
-        "-m",
-        "ml.alphazero_lite.seed640_exact_oracle_calibration",
-        "run",
-        "--attempt-dir",
-        str(expected_dir),
-    ]
-    configuration = spec.get("configuration", {})
-    budgets = registration["resource_budgets"]
-    if (
-        authorization.get("merge_commit") != source_commit
-        or expected_attempt != "attempt-0001"
-        or spec.get("command") != expected_command
-        or spec.get("input_artifacts") != registration["input_artifacts"]
-        or spec.get("random_seeds") != []
-        or spec.get("worker_count") != 1
-        or spec.get("wall_time_limit_seconds") != budgets["wall_time_limit_seconds"]
-        or spec.get("minimum_free_disk_bytes") != budgets["minimum_free_disk_bytes"]
-        or spec.get("expected_runtime_seconds", WALL_LIMIT_SECONDS + 1)
-        > WALL_LIMIT_SECONDS
-        or spec.get("device", {}).get("kind") != "cpu"
-        or spec.get("outputs") != ["authorization.json", "calibration-output"]
-        or spec.get("publication_outputs")
-        != ["authorization.json", "calibration-output/results.json"]
-        or configuration.get("calibration_cohort_sha256")
-        != registration["population_identity"]["calibration_cohort_sha256"]
-        or configuration.get("native_sha256")
-        != registration["oracle_identity"]["native_sha256"]
-        or configuration.get("tablebase_sha256")
-        != registration["oracle_identity"]["tablebase_sha256"]
-        or configuration.get("compiler") != registration["oracle_identity"]["compiler"]
-        or configuration.get("platform") != registration["oracle_identity"]["platform"]
-        or configuration.get("tablebase_format") != "KVTB1"
-        or configuration.get("exact_objective")
-        != registration["oracle_identity"]["objective"]
-        or configuration.get("execution_scope") != registration["execution_scope"]
-        or spec.get("additional_resource_limits", {}).get("cpu_time_seconds")
-        != budgets["cpu_time_limit_seconds"]
-        or spec.get("additional_resource_limits", {}).get("address_space_bytes")
-        != budgets["process_rss_limit_bytes"]
-        or spec.get("additional_resource_limits", {}).get("output_storage_bytes")
-        != budgets["output_and_temporary_storage_limit_bytes"]
-    ):
+    expected_spec = build_freeze_spec(worktree)
+    expected_spec["configuration"]["registration_pr_authorization"] = authorization
+    if "registration_pr_authorization" not in spec.get("configuration", {}):
+        spec.setdefault("configuration", {})["registration_pr_authorization"] = (
+            authorization
+        )
+    if authorization.get("merge_commit") != source_commit or spec != expected_spec:
         raise PermissionError("seed640_freeze_spec_differs_from_registration")
     frozen = experiment_lifecycle.freeze_attempt(worktree, **spec)
     return {
@@ -767,6 +1183,12 @@ def main() -> None:
     readiness = subparsers.add_parser("readiness")
     readiness.add_argument("--worktree", type=Path, required=True)
     readiness.add_argument("--output", type=Path, required=True)
+    freeze_spec = subparsers.add_parser("prepare-freeze-spec")
+    freeze_spec.add_argument("--worktree", type=Path, required=True)
+    freeze_spec.add_argument("--output", type=Path, required=True)
+    build_audit = subparsers.add_parser("record-independent-build")
+    build_audit.add_argument("--worktree", type=Path, required=True)
+    build_audit.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "prepare-selection":
         result = prepare_selection(
@@ -781,6 +1203,11 @@ def main() -> None:
         result = freeze_calibration(args.worktree, args.spec)
     elif args.command == "run":
         result = run_calibration(args.attempt_dir)
+    elif args.command == "prepare-freeze-spec":
+        result = build_freeze_spec(args.worktree)
+        _create_only_json(args.output, result)
+    elif args.command == "record-independent-build":
+        result = record_independent_build(args.worktree, args.output)
     else:
         result = readiness_check(args.worktree, args.output)
     print(json.dumps(result, indent=2, sort_keys=True))
