@@ -328,7 +328,7 @@ was run for this assessment.
   authorized calibration on a prespecified small set (e.g. 20 states spanning
   17–21 stones) to measure cold startup, tablebase prewarm, per-action query,
   peak RSS, and reproducibility. #559 reported 0.110 ms warm exact-decision
-  mean and 0.127 ms p95 over tier-21 roots, but ~3,877.88 seconds tablebase
+  mean and 0.127 ms p95 over tier-21 roots, but ~3,877.884 milliseconds tablebase
   prewarm; these are historical measurements, not promises for this population
   or runtime. Require projected full-run wall time within a separately
   registered 24-hour budget, memory within registered hardware limits, 100%

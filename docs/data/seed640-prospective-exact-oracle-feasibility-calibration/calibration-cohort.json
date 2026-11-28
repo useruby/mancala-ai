@@ -1,0 +1,810 @@
+{
+  "experiment_id": "seed640-prospective-exact-oracle-feasibility-calibration",
+  "schema": "seed640-exact-oracle-calibration-cohort-v1",
+  "selection_indices_by_active_pit_stones": {
+    "17": [
+      44,
+      56,
+      55,
+      11
+    ],
+    "18": [
+      148,
+      173,
+      110,
+      168
+    ],
+    "19": [
+      223,
+      230,
+      275,
+      277
+    ],
+    "20": [
+      359,
+      364,
+      314,
+      360
+    ],
+    "21": [
+      419,
+      452,
+      493,
+      458
+    ]
+  },
+  "selection_method": "fixed independent-review indices; zero-based indexes into the frozen Seed 636 selected-state order; no model- or oracle-dependent selection",
+  "source_population": {
+    "archive_sha256": "d6e454f889e6155d7dccf3bf81e6769989896389d401fc5bf4cbd058059c8bf1",
+    "experiment_id": "seed636-prospective-population",
+    "exposure_classification": "known-exposure-screened; inherited P-E4 exposure unresolved",
+    "population_member_sha256": "689269182824d86d55261b8c89141bbc578867339cc1adce695f57da2c7fc6fc",
+    "seed639_independent_verification_sha256": "c9128b00e025e04621ef0fa36d40a1d4e790c01f514c79730d279382b7a665fa",
+    "selected_inventory_sha256": "6c6b1f680b2177cb67c79a9a642216703f160131034fbf8fe86e8130910ed077",
+    "selected_state_manifest_sha256": "d7e095f749c14a429162be91dd3bb5f67b685fab04808658f7f26ac7882c8fab"
+  },
+  "states": [
+    {
+      "active_pit_stones": 17,
+      "canonical_identity": "020f90c4c85b950a5e4688fb3198ceefee58279ce5476835d6ebfe079e1ad030",
+      "continuation_ply": 28,
+      "game_id": "o0202-g06",
+      "legal_actions": [
+        0,
+        5
+      ],
+      "opening_identity": "ac2c799c2d10dc31d32713df3164e2caa548e2471eb3aba95f01a2414fe5003e",
+      "opening_index": 202,
+      "population_index": 44,
+      "production_float32_identity": "1a9182dcbfda416b7a30016366e43b18d1d6a7c52b763a9b9cf2ae7521aaacf6",
+      "side_to_move": 1,
+      "state": {
+        "current_player": 1,
+        "opponent_pits": [
+          9,
+          0,
+          0,
+          0,
+          0,
+          2
+        ],
+        "opponent_store": 10,
+        "player_pits": [
+          1,
+          0,
+          3,
+          1,
+          1,
+          0
+        ],
+        "player_store": 21
+      }
+    },
+    {
+      "active_pit_stones": 17,
+      "canonical_identity": "03bb6746199eeeb58b85c6971b3dc3c4460fcba2fc5195c6b57592c6daedd43b",
+      "continuation_ply": 21,
+      "game_id": "o0026-g05",
+      "legal_actions": [
+        0,
+        2,
+        4
+      ],
+      "opening_identity": "2358997574aa2863d9d8a9a59d07784f3bff7937c7e998012857eb28c603beb7",
+      "opening_index": 26,
+      "population_index": 56,
+      "production_float32_identity": "e060d2b470ea1c4ea65d9905932343973a9555067f438c89ccc05197b118ba2a",
+      "side_to_move": 1,
+      "state": {
+        "current_player": 1,
+        "opponent_pits": [
+          1,
+          0,
+          1,
+          0,
+          5,
+          0
+        ],
+        "opponent_store": 7,
+        "player_pits": [
+          0,
+          2,
+          0,
+          5,
+          0,
+          3
+        ],
+        "player_store": 24
+      }
+    },
+    {
+      "active_pit_stones": 17,
+      "canonical_identity": "03de6ab0007ddff3ef8f908f30d5a3a1170f1130dac1dc58bd2a8ac05721e6fb",
+      "continuation_ply": 20,
+      "game_id": "o0034-g05",
+      "legal_actions": [
+        2,
+        3
+      ],
+      "opening_identity": "25de2af3568ed5a4b67b5f7419c7cc0ab6408ebdd4866ef89825818a9776b135",
+      "opening_index": 34,
+      "population_index": 55,
+      "production_float32_identity": "6b760f9e3ba9097e9de0a791397ab7a5dabd51d1b49c73415ea448b40fa0d2ac",
+      "side_to_move": 0,
+      "state": {
+        "current_player": 0,
+        "opponent_pits": [
+          0,
+          0,
+          1,
+          3,
+          3,
+          1
+        ],
+        "opponent_store": 17,
+        "player_pits": [
+          0,
+          0,
+          1,
+          8,
+          0,
+          0
+        ],
+        "player_store": 14
+      }
+    },
+    {
+      "active_pit_stones": 17,
+      "canonical_identity": "085863813175efe52feac5cf87e08bad123546af55f9be109f7651200d822487",
+      "continuation_ply": 38,
+      "game_id": "o0062-g03",
+      "legal_actions": [
+        0,
+        3,
+        5
+      ],
+      "opening_identity": "c0afd418d809a89afb1827fd022d9af70c2fab6315cf39eb05b95337d39376bf",
+      "opening_index": 62,
+      "population_index": 11,
+      "production_float32_identity": "31fac822beea89ac48de2a9d9c1d1108da9d83a231f47ea915bd6112a40cfa7c",
+      "side_to_move": 0,
+      "state": {
+        "current_player": 0,
+        "opponent_pits": [
+          0,
+          2,
+          2,
+          2,
+          2,
+          0
+        ],
+        "opponent_store": 14,
+        "player_pits": [
+          2,
+          0,
+          0,
+          1,
+          0,
+          6
+        ],
+        "player_store": 17
+      }
+    },
+    {
+      "active_pit_stones": 18,
+      "canonical_identity": "0347fbd9efd865edd59f13ff742fce62500aa1087b7a6326173a1bae0ffb92b8",
+      "continuation_ply": 29,
+      "game_id": "o0208-g05",
+      "legal_actions": [
+        1,
+        2
+      ],
+      "opening_identity": "7c1fac548abd27b461b96b0ca94bc5891cb9e859bd5794af5f33df43191552d5",
+      "opening_index": 208,
+      "population_index": 148,
+      "production_float32_identity": "f6dc2e4b2d80b119d250e193661fbc1b21e610d2cea1e7f0893de73d2e8a2bc8",
+      "side_to_move": 1,
+      "state": {
+        "current_player": 1,
+        "opponent_pits": [
+          0,
+          2,
+          1,
+          0,
+          0,
+          0
+        ],
+        "opponent_store": 22,
+        "player_pits": [
+          0,
+          1,
+          0,
+          1,
+          3,
+          10
+        ],
+        "player_store": 8
+      }
+    },
+    {
+      "active_pit_stones": 18,
+      "canonical_identity": "053edd476178c54be8dfe0acb375454a4139c173dc2c12d2850f7a9c4e08369e",
+      "continuation_ply": 27,
+      "game_id": "o0119-g06",
+      "legal_actions": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ],
+      "opening_identity": "03426275a29eab33b6cb72842314993caeb70b49c71c621a9bf65946a010ed5e",
+      "opening_index": 119,
+      "population_index": 173,
+      "production_float32_identity": "0a569e3112daa1f3d4501d057829a0fd8ed646ba2525dd6bdb75130f3eb98d7b",
+      "side_to_move": 1,
+      "state": {
+        "current_player": 1,
+        "opponent_pits": [
+          1,
+          3,
+          2,
+          0,
+          1,
+          1
+        ],
+        "opponent_store": 20,
+        "player_pits": [
+          0,
+          1,
+          9,
+          0,
+          0,
+          0
+        ],
+        "player_store": 10
+      }
+    },
+    {
+      "active_pit_stones": 18,
+      "canonical_identity": "08de3810a12fc160aa2f4daca15a399752ecf9d23d15579b053afa4af652a957",
+      "continuation_ply": 25,
+      "game_id": "o0051-g04",
+      "legal_actions": [
+        0,
+        1,
+        2,
+        5
+      ],
+      "opening_identity": "b021e3e26069e214bd7ebc847e4f88f5efa7bb636229bd794c3caf07188414a3",
+      "opening_index": 51,
+      "population_index": 110,
+      "production_float32_identity": "72d3debe68655e811a9e232a4190b6e1e1c132ea55fb78526deaace93bc1939b",
+      "side_to_move": 1,
+      "state": {
+        "current_player": 1,
+        "opponent_pits": [
+          1,
+          2,
+          1,
+          0,
+          0,
+          6
+        ],
+        "opponent_store": 12,
+        "player_pits": [
+          1,
+          0,
+          1,
+          0,
+          0,
+          6
+        ],
+        "player_store": 18
+      }
+    },
+    {
+      "active_pit_stones": 18,
+      "canonical_identity": "0a302939e0702efdb361709b9ce066f46aaaa5547aab2ed7de25f3ac664c8cd3",
+      "continuation_ply": 17,
+      "game_id": "o0156-g03",
+      "legal_actions": [
+        0,
+        1,
+        4,
+        5
+      ],
+      "opening_identity": "923424e831c2bc57c2369a3a4b61bf1804d9224a1921018ca75180833128f88e",
+      "opening_index": 156,
+      "population_index": 168,
+      "production_float32_identity": "bb6f9ad3e53fd2d3f476a9061640cc7a4cc8c19c3afd745d989b965d81fc3ab1",
+      "side_to_move": 0,
+      "state": {
+        "current_player": 0,
+        "opponent_pits": [
+          0,
+          0,
+          0,
+          5,
+          0,
+          2
+        ],
+        "opponent_store": 17,
+        "player_pits": [
+          6,
+          3,
+          0,
+          0,
+          1,
+          1
+        ],
+        "player_store": 13
+      }
+    },
+    {
+      "active_pit_stones": 19,
+      "canonical_identity": "012ca51ab94350034e60e22249ece4e4da14b1c55b1579238a32250c2d152e84",
+      "continuation_ply": 15,
+      "game_id": "o0158-g06",
+      "legal_actions": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "opening_identity": "4f576c1e9ead56c5e3b6e1a1442fd3ec9382ed1d7d647170d6bf4bf597999309",
+      "opening_index": 158,
+      "population_index": 223,
+      "production_float32_identity": "84d19fc388487b450b474d6b5a7cdd63a8568ddd5f718492047df8892821d3d6",
+      "side_to_move": 1,
+      "state": {
+        "current_player": 1,
+        "opponent_pits": [
+          4,
+          2,
+          1,
+          1,
+          0,
+          0
+        ],
+        "opponent_store": 17,
+        "player_pits": [
+          2,
+          0,
+          0,
+          2,
+          6,
+          1
+        ],
+        "player_store": 12
+      }
+    },
+    {
+      "active_pit_stones": 19,
+      "canonical_identity": "0348fb5c315a66cd1dd8d2f7695349f4971235eb7d855c42f987b46e61134857",
+      "continuation_ply": 23,
+      "game_id": "o0153-g02",
+      "legal_actions": [
+        0,
+        4,
+        5
+      ],
+      "opening_identity": "2b9be614385c60218ed13d8cf6d80f512f846c1124230adaea41cdf3f8573cff",
+      "opening_index": 153,
+      "population_index": 230,
+      "production_float32_identity": "5939e7d81af534984029bbf920ae847a4b3ff96810dadc0880170e8b81804038",
+      "side_to_move": 1,
+      "state": {
+        "current_player": 1,
+        "opponent_pits": [
+          1,
+          0,
+          0,
+          0,
+          4,
+          3
+        ],
+        "opponent_store": 13,
+        "player_pits": [
+          0,
+          0,
+          6,
+          1,
+          1,
+          3
+        ],
+        "player_store": 16
+      }
+    },
+    {
+      "active_pit_stones": 19,
+      "canonical_identity": "0c6c7cc5ecfe5445138b43e72aa379447381989e52cc8c64ae0f2f900c045abf",
+      "continuation_ply": 28,
+      "game_id": "o0084-g05",
+      "legal_actions": [
+        0,
+        1,
+        2,
+        4
+      ],
+      "opening_identity": "52d661c594363edf4e2f99d89e3a1d83a0bab6782a23b5e46f67b62c2e02194a",
+      "opening_index": 84,
+      "population_index": 275,
+      "production_float32_identity": "cc0d624658d14c42f2dea8dffb3c67a0ae5e0ba2ed74c25184749443eebe4d6c",
+      "side_to_move": 1,
+      "state": {
+        "current_player": 1,
+        "opponent_pits": [
+          2,
+          3,
+          1,
+          0,
+          4,
+          0
+        ],
+        "opponent_store": 11,
+        "player_pits": [
+          1,
+          1,
+          2,
+          1,
+          4,
+          0
+        ],
+        "player_store": 18
+      }
+    },
+    {
+      "active_pit_stones": 19,
+      "canonical_identity": "11741dcb97408227d2c2599aaa340235ae9b9cc6a97d88c6271377679e0823df",
+      "continuation_ply": 25,
+      "game_id": "o0197-g07",
+      "legal_actions": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "opening_identity": "6d2b7af822da166415295f75f03952ddfd8b74931fad22ad9302291558e31cd0",
+      "opening_index": 197,
+      "population_index": 277,
+      "production_float32_identity": "ef487677f0a139ce8e8dfc35fbeb697579154642f862e76d9b61bef16fc3a9bf",
+      "side_to_move": 0,
+      "state": {
+        "current_player": 0,
+        "opponent_pits": [
+          2,
+          0,
+          0,
+          5,
+          1,
+          1
+        ],
+        "opponent_store": 14,
+        "player_pits": [
+          2,
+          1,
+          1,
+          6,
+          0,
+          0
+        ],
+        "player_store": 15
+      }
+    },
+    {
+      "active_pit_stones": 20,
+      "canonical_identity": "0339c5a0a981c07b7119154c73a856cc6116924198b2e158c0d6c5c0b066c250",
+      "continuation_ply": 29,
+      "game_id": "o0125-g01",
+      "legal_actions": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ],
+      "opening_identity": "60ba5923324afebb63cdac2db04649b6d98f74533bc2789dfc859af3528a2823",
+      "opening_index": 125,
+      "population_index": 359,
+      "production_float32_identity": "b5027549a5a4eecd6cbbbdf41dc2d25dd89e9fd448e39b59b6a50b771cf6f363",
+      "side_to_move": 0,
+      "state": {
+        "current_player": 0,
+        "opponent_pits": [
+          2,
+          0,
+          0,
+          3,
+          3,
+          1
+        ],
+        "opponent_store": 14,
+        "player_pits": [
+          1,
+          1,
+          0,
+          6,
+          2,
+          1
+        ],
+        "player_store": 14
+      }
+    },
+    {
+      "active_pit_stones": 20,
+      "canonical_identity": "042d66df7bdd7682bbe9198db2c5f707929d9b4c99c86b1728682c1ed23f2914",
+      "continuation_ply": 27,
+      "game_id": "o0065-g06",
+      "legal_actions": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "opening_identity": "7d5c06d8b240816c8a25637488c955bf901298599a5b3c8820a388585b6010bf",
+      "opening_index": 65,
+      "population_index": 364,
+      "production_float32_identity": "734590048904ff82bd8120cad990a046fd56045bc06f31d43c07d8710c619d85",
+      "side_to_move": 1,
+      "state": {
+        "current_player": 1,
+        "opponent_pits": [
+          1,
+          4,
+          1,
+          4,
+          1,
+          3
+        ],
+        "opponent_store": 18,
+        "player_pits": [
+          0,
+          3,
+          2,
+          0,
+          0,
+          1
+        ],
+        "player_store": 10
+      }
+    },
+    {
+      "active_pit_stones": 20,
+      "canonical_identity": "060ebd5df674de6a9c1821d907c7a7ee9e77d579455ca6527882a172e6be337e",
+      "continuation_ply": 37,
+      "game_id": "o0201-g02",
+      "legal_actions": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "opening_identity": "4e9198e02606d9afd4c92ac742f42ce5e571e8b3a70fc251f8ffab13161e83dd",
+      "opening_index": 201,
+      "population_index": 314,
+      "production_float32_identity": "466d80822c15497c47c5e64329323cd98da5c822ba16a4360f382e8f87f91ebc",
+      "side_to_move": 1,
+      "state": {
+        "current_player": 1,
+        "opponent_pits": [
+          0,
+          0,
+          1,
+          1,
+          2,
+          3
+        ],
+        "opponent_store": 16,
+        "player_pits": [
+          0,
+          1,
+          0,
+          0,
+          12,
+          0
+        ],
+        "player_store": 12
+      }
+    },
+    {
+      "active_pit_stones": 20,
+      "canonical_identity": "07866f8836babb52e2d1c33252f9591dbc32dc6e58627902d44bf7c5c3ab72d7",
+      "continuation_ply": 20,
+      "game_id": "o0213-g04",
+      "legal_actions": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "opening_identity": "14117ba31a6003894a0835986421802dad86a593fe88f5a40af5dc860939913b",
+      "opening_index": 213,
+      "population_index": 360,
+      "production_float32_identity": "63443a9c495d41893ca2692ca22d91ee315ca6110f74323f2902a1f3d96d8a63",
+      "side_to_move": 0,
+      "state": {
+        "current_player": 0,
+        "opponent_pits": [
+          2,
+          3,
+          2,
+          0,
+          1,
+          6
+        ],
+        "opponent_store": 17,
+        "player_pits": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "player_store": 11
+      }
+    },
+    {
+      "active_pit_stones": 21,
+      "canonical_identity": "00989978906ab1ab841d5aec2693bb179c7c011ea4df6e9c179c0763431f276f",
+      "continuation_ply": 21,
+      "game_id": "o0127-g03",
+      "legal_actions": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ],
+      "opening_identity": "c493366e2edbbfaa4d9648733ed9fd1ad02094dfb52bed07d2c4374bed1efea9",
+      "opening_index": 127,
+      "population_index": 419,
+      "production_float32_identity": "18d23e4cfb61b9f5345a3dcba424b57aa6a5a721d38c1b2eb8951a429259842c",
+      "side_to_move": 0,
+      "state": {
+        "current_player": 0,
+        "opponent_pits": [
+          2,
+          0,
+          0,
+          2,
+          5,
+          3
+        ],
+        "opponent_store": 6,
+        "player_pits": [
+          1,
+          1,
+          1,
+          0,
+          3,
+          3
+        ],
+        "player_store": 21
+      }
+    },
+    {
+      "active_pit_stones": 21,
+      "canonical_identity": "02ffd4ec7aa77cb2d373e3a06f0ef144f2aebcf91e7634a9a01ff9aedd12a465",
+      "continuation_ply": 20,
+      "game_id": "o0224-g06",
+      "legal_actions": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "opening_identity": "d1d6f4a4afd9e31b78c9e3c614721b7a47137309a3bbe636b533a4bb451f536f",
+      "opening_index": 224,
+      "population_index": 452,
+      "production_float32_identity": "04fa03b462d4507bdbf0b4ace6923c4d3d52e1207ff6702f376ce098d0b659cc",
+      "side_to_move": 0,
+      "state": {
+        "current_player": 0,
+        "opponent_pits": [
+          3,
+          0,
+          0,
+          1,
+          1,
+          1
+        ],
+        "opponent_store": 17,
+        "player_pits": [
+          0,
+          2,
+          3,
+          6,
+          2,
+          2
+        ],
+        "player_store": 10
+      }
+    },
+    {
+      "active_pit_stones": 21,
+      "canonical_identity": "06074997a25c69acb1313fe7de7f4a31f68fb8426e5fcbdd7ab288a90044324c",
+      "continuation_ply": 22,
+      "game_id": "o0182-g01",
+      "legal_actions": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ],
+      "opening_identity": "ccd3afe03e2b05da261b7659e0b7d77c0ac6685ac523ec27e8eab65acc30b59f",
+      "opening_index": 182,
+      "population_index": 493,
+      "production_float32_identity": "3433c7e5f1d4a82ede9cc7ed43df33b4381919750dd9c08cc67fcada4da447c0",
+      "side_to_move": 0,
+      "state": {
+        "current_player": 0,
+        "opponent_pits": [
+          0,
+          5,
+          0,
+          1,
+          1,
+          1
+        ],
+        "opponent_store": 9,
+        "player_pits": [
+          1,
+          7,
+          0,
+          3,
+          1,
+          1
+        ],
+        "player_store": 18
+      }
+    },
+    {
+      "active_pit_stones": 21,
+      "canonical_identity": "068b90873dd004b3e5d812d64891fd2e3bd03ed8a4e7f70c12eccef49aae1b91",
+      "continuation_ply": 8,
+      "game_id": "o0163-g05",
+      "legal_actions": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "opening_identity": "04fc53445d938f50c85da0e5422acde64f546fd926cc7e5ce3090f3791be1747",
+      "opening_index": 163,
+      "population_index": 458,
+      "production_float32_identity": "9697914aa37869ca112e7c04734b022881aff059671ced76ae2d750f347e3c90",
+      "side_to_move": 0,
+      "state": {
+        "current_player": 0,
+        "opponent_pits": [
+          0,
+          0,
+          9,
+          1,
+          1,
+          1
+        ],
+        "opponent_store": 14,
+        "player_pits": [
+          1,
+          1,
+          2,
+          1,
+          3,
+          1
+        ],
+        "player_store": 13
+      }
+    }
+  ]
+}
