@@ -1,0 +1,40 @@
+{
+  "attempt_id": "attempt-0001",
+  "completed_at": "2026-11-29T18:49:44.959118+00:00",
+  "elapsed_seconds": 12.0346067128703,
+  "exit_status": 0,
+  "experiment_id": "seed640-prospective-exact-oracle-feasibility-calibration",
+  "free_disk_bytes_before": 573902307328,
+  "manifest_sha256": "07b76e6c3c025ab1fba14bf4191f180355f9b279df47f40063866a4a7f300ec4",
+  "output_sha256": {
+    "authorization.json": "efb0c13dcf59ea7fc6da350dd77850e24fa130f393aecf6b8cba92fdfa2b1aff",
+    "calibration-output/independent-build/kalah_v1_tablebase": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+    "calibration-output/primary-results.jsonl": "809a1862a021b635564c99c0f7f2cbb506b2d6fec95025c9246d59f9ee1271a8",
+    "calibration-output/rebuilt-results.jsonl": "0d721bbee9e82046b07cd891cf58c798ed4e2c0b57d0cff7321ed97d7fb6f816",
+    "calibration-output/results.json": "30fda9bb1afc4ac641015f2c3400d3b8faab90f3aa0d7d21becc5b9127dcdd21"
+  },
+  "reason": null,
+  "resource_usage_after": {
+    "max_rss_platform_units": 1389860,
+    "system_cpu_seconds": 2.084583,
+    "user_cpu_seconds": 9.061845
+  },
+  "resource_usage_before": {
+    "max_rss_platform_units": 53288,
+    "system_cpu_seconds": 0.007404999999999999,
+    "user_cpu_seconds": 0.008624
+  },
+  "resource_usage_delta": {
+    "max_rss_platform_units": 1389860,
+    "max_rss_scope": "supervisor_children_high_water_including_prior_children",
+    "system_cpu_seconds": 2.077178,
+    "user_cpu_seconds": 9.053221
+  },
+  "schema": "mancala-experiment-attempt-result-v1",
+  "source_commit": "a97eb478f7ff903b9dfb66ad3e0452084ad6a5e8",
+  "started_at": "2026-11-29T18:49:32.923898+00:00",
+  "started_sha256": "549dc280179a18571b732c13bdfdec28c9c83cb8ce93940989d86c15d377e87e",
+  "status": "completed",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "30fda9bb1afc4ac641015f2c3400d3b8faab90f3aa0d7d21becc5b9127dcdd21"
+}

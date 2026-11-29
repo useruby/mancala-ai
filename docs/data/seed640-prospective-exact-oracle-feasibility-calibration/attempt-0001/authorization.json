@@ -1,0 +1,24 @@
+{
+  "attempt_id": "attempt-0001",
+  "experiment_id": "seed640-prospective-exact-oracle-feasibility-calibration",
+  "lifecycle_start_receipt": {
+    "monotonic_ns": 5991874873779803,
+    "started_at": "2026-11-29T18:49:32.923898+00:00"
+  },
+  "lifecycle_start_receipt_sha256": "549dc280179a18571b732c13bdfdec28c9c83cb8ce93940989d86c15d377e87e",
+  "registration_path": "docs/experiments/seed640-prospective-exact-oracle-feasibility-calibration/registration.json",
+  "registration_pr_authorization": {
+    "merge_commit": "a97eb478f7ff903b9dfb66ad3e0452084ad6a5e8",
+    "merged_at": "2026-11-29T18:45:15Z",
+    "merged_by": "useruby",
+    "pr_url": "https://github.com/useruby/mancala-ai/pull/644",
+    "pull_number": 644,
+    "registration_path": "docs/experiments/seed640-prospective-exact-oracle-feasibility-calibration/registration.json",
+    "registration_sha256": "25afac45cfbe0c03ac13097c8a79f8f3f3c69ada6ed0346b3bb3b6ced01d9047",
+    "source_tree": "c9b21179741842ef87a6420f7c07c4a77c01bcd3"
+  },
+  "registration_sha256": "25afac45cfbe0c03ac13097c8a79f8f3f3c69ada6ed0346b3bb3b6ced01d9047",
+  "source_commit": "a97eb478f7ff903b9dfb66ad3e0452084ad6a5e8",
+  "source_tree": "c9b21179741842ef87a6420f7c07c4a77c01bcd3",
+  "worktree_path": "/home/alex/Mancala/ai/.worktrees/seed640-prospective-exact-oracle-feasibility-calibration"
+}

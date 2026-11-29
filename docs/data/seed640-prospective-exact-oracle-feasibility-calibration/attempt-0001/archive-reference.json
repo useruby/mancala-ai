@@ -1,0 +1,13 @@
+{
+  "archive_manifest_path": "/home/alex/mancala-ai-experiment-archives/seed640-prospective-exact-oracle-feasibility-calibration--attempt-0001.archive-manifest.json",
+  "archive_manifest_sha256": "d8bee452cbacaa715ae9df1d7ff6fff80410ec49a5f44c5c4bbf9cf3e4cfb1d1",
+  "archive_path": "/home/alex/mancala-ai-experiment-archives/seed640-prospective-exact-oracle-feasibility-calibration--attempt-0001.tar.zst",
+  "archive_sha256": "43f10e7d05a1f775be21e15034ac9de573c1ebadadfe69dcc81a67b83afe1c18",
+  "attempt_id": "attempt-0001",
+  "attempt_manifest_sha256": "07b76e6c3c025ab1fba14bf4191f180355f9b279df47f40063866a4a7f300ec4",
+  "experiment_id": "seed640-prospective-exact-oracle-feasibility-calibration",
+  "required_artifact_inventory_sha256": "f87f25a6a41913c3875659a7d02e992f84a43fa331603fa8d6b31cfa8768de48",
+  "schema": "mancala-experiment-archive-reference-v1",
+  "source_commit": "a97eb478f7ff903b9dfb66ad3e0452084ad6a5e8",
+  "verified": true
+}

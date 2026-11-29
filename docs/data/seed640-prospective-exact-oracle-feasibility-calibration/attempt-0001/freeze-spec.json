@@ -1,0 +1,96 @@
+{
+  "additional_resource_limits": {
+    "address_space_bytes": 17179869184,
+    "cpu_time_seconds": 86400,
+    "output_storage_bytes": 5368709120
+  },
+  "attempt_id": "attempt-0001",
+  "command": [
+    "/usr/bin/python",
+    "-m",
+    "ml.alphazero_lite.seed640_exact_oracle_calibration",
+    "run",
+    "--attempt-dir",
+    "/home/alex/Mancala/ai/.worktrees/seed640-prospective-exact-oracle-feasibility-calibration/.experiment/runtime/attempts/attempt-0001"
+  ],
+  "configuration": {
+    "calibration_cohort_sha256": "ce2cc8dfd462fb85433b8ed469bbbaec1ac20e77c89502aff8194471c124fa6b",
+    "compiler": "g++ (GCC) 16.2.1 20260810",
+    "exact_objective": "Exact final-score margin from the root player's perspective; correctly preserve root perspective across extra turns.",
+    "execution_environment": {
+      "CUDA_VISIBLE_DEVICES": "",
+      "HOME": "/home/alex",
+      "LANG": "C.UTF-8",
+      "LC_ALL": "C.UTF-8",
+      "MKL_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "PATH": "/home/alex/.local/share/mise/installs/gh/2.93.0/gh_2.93.0_linux_amd64/bin:/usr/bin:/bin",
+      "PYTHONHASHSEED": "0"
+    },
+    "execution_scope": "Exactly 20 indexed states from the frozen Seed 636 primary population, four per active-pit-stone bin 17-21. For each selected root, query every legal root action and compute exact final-score margins from the root player's perspective, including extra turns. Repeat each full solve identically for deterministic verification. No other state may be queried.",
+    "native_sha256": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+    "platform": "Linux-7.2.6-arch2-1-x86_64-with-glibc2.44",
+    "tablebase_format": "KVTB1",
+    "tablebase_sha256": "f126f64be2010abae6bd5f3b369b40a1cb7497b5f6903914c7ba9be0037a41a7"
+  },
+  "device": {
+    "architecture": "x86_64",
+    "kind": "cpu",
+    "platform": "Linux-7.2.6-arch2-1-x86_64-with-glibc2.44"
+  },
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "HOME": "/home/alex",
+    "LANG": "C.UTF-8",
+    "LC_ALL": "C.UTF-8",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PATH": "/home/alex/.local/share/mise/installs/gh/2.93.0/gh_2.93.0_linux_amd64/bin:/usr/bin:/bin",
+    "PYTHONHASHSEED": "0"
+  },
+  "expected_runtime_seconds": 600,
+  "input_artifacts": {
+    "/home/alex/Mancala/ai/.tmp/kalah_v1_21.kvtb": "f126f64be2010abae6bd5f3b369b40a1cb7497b5f6903914c7ba9be0037a41a7",
+    "/home/alex/Mancala/ai/.tmp/kalah_v1_tablebase_build/kalah_v1_tablebase": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+    "/home/alex/Mancala/ai/.worktrees/seed640-prospective-exact-oracle-feasibility-calibration/docs/data/seed640-prospective-exact-oracle-feasibility-calibration/calibration-cohort.json": "ce2cc8dfd462fb85433b8ed469bbbaec1ac20e77c89502aff8194471c124fa6b",
+    "/home/alex/Mancala/ai/.worktrees/seed640-prospective-exact-oracle-feasibility-calibration/docs/seed623-prospective-exact-quality-benchmark.md": "8646d7acaae2501259af0c2af8f385e1776e35e9780772dac3811f43be27cc99",
+    "/home/alex/Mancala/ai/docs/data/seed559-fixed-position-feasibility/run-0003": "79522f0588a7258cf02d10b0907215d1e2025ba755fa03890ccd0696460db7f8",
+    "/home/alex/Mancala/ai/docs/data/seed636-prospective-population/attempt-0001": "ca814374820156221dcd8cfe8fd401cde561e3338c43dc25886583418ce30bdf",
+    "/home/alex/Mancala/ai/docs/data/seed639-prospective-policy-prior-classification/attempt-0002": "fef2b1d8dddf4ae3251ff7a8861aecfbe5e0562a57fdae258a24f0c79d25c4af",
+    "/home/alex/Mancala/ai/native/kalah_v1_tablebase/build.sh": "0b79f212e32bbf687d9d0b43937c11839fc110d979ca69ff55ff47f4ed7923f8",
+    "/home/alex/Mancala/ai/native/kalah_v1_tablebase/kalah_v1_tablebase.cc": "15547ffccaecf940c02fd9e74fc2f52db15dca9718cadbe455e08ea1f4e20956",
+    "/home/alex/mancala-ai-experiment-archives/seed636-prospective-population--attempt-0001.archive-manifest.json": "057358aad2d72b733a29019c21f7a3f0a9b7d68e37cd5ea2954660e59c366bc5",
+    "/home/alex/mancala-ai-experiment-archives/seed636-prospective-population--attempt-0001.tar.zst": "d6e454f889e6155d7dccf3bf81e6769989896389d401fc5bf4cbd058059c8bf1"
+  },
+  "minimum_free_disk_bytes": 2147483648,
+  "outputs": [
+    "authorization.json",
+    "calibration-output/results.json",
+    "calibration-output/primary-results.jsonl",
+    "calibration-output/rebuilt-results.jsonl",
+    "calibration-output/independent-build/kalah_v1_tablebase"
+  ],
+  "publication_outputs": [
+    "authorization.json",
+    "calibration-output/results.json",
+    "calibration-output/primary-results.jsonl",
+    "calibration-output/rebuilt-results.jsonl"
+  ],
+  "random_seeds": [],
+  "runtime_versions": {
+    "compiler": "g++ (GCC) 16.2.1 20260810",
+    "compiler_path": "/usr/bin/g++",
+    "gh_path": "/home/alex/.local/share/mise/installs/gh/2.93.0/gh_2.93.0_linux_amd64/bin/gh",
+    "gh_version": "gh version 2.93.0 (2026-05-27)",
+    "git_path": "/usr/bin/git",
+    "git_version": "git version 2.55.0",
+    "python_executable": "/usr/bin/python",
+    "python_version": "3.14.7",
+    "zstd_path": "/usr/bin/zstd",
+    "zstd_version": "*** Zstandard CLI (64-bit) v1.5.7, by Yann Collet ***"
+  },
+  "wall_time_limit_seconds": 86400,
+  "worker_count": 1
+}
