@@ -1,0 +1,171 @@
+{
+  "acceptance_criteria": [
+    "Authenticate and reproduce the frozen cohort of exactly 20 Seed 636 states, four per active-pit-stone bin 17-21, using only the preregistered indices.",
+    "Before any native query, authenticate the completed Seed 636 population, Seed 639 evidence, Seed 559 native/tablebase and all source/runtime inputs.",
+    "Return exact integer final-score margins for every legal action on every calibration root, from the root player's perspective including extra turns.",
+    "Require deterministic repeated results and exact agreement with an independently rebuilt native solver, including all tied optimal actions.",
+    "Project the complete 512-state oracle runtime to no more than 86400 seconds and remain within the registered 17179869184-byte RSS limit.",
+    "Preserve failures and partial artifacts; do not retry, replace states, or query any state outside the registered 20.",
+    "Do not execute any calibration workload until this registration PR is independently reviewed and merged by owner useruby."
+  ],
+  "artifact_retention_class": "Git registration, selected cohort, verifier, and concise report plus verified external archive of complete timing and per-action calibration evidence",
+  "authorization_reference": null,
+  "base_commit": "4120b5df2374d50a0a52c887842120ad931b5439",
+  "branch": "experiment/seed640-prospective-exact-oracle-feasibility-calibration",
+  "calibration_measurements": [
+    "cold process startup milliseconds, measured separately from tablebase prewarm",
+    "tablebase prewarm milliseconds, correcting Seed 559 historical unit to 3877.884 milliseconds",
+    "per-legal-action query latency and aggregate latency distributions",
+    "whole execution wall time and attempt peak RSS",
+    "projected 512-state workload wall time and memory envelope with explicit method and uncertainty/margin"
+  ],
+  "checkpoint_identity": null,
+  "execution_scope": "Exactly 20 indexed states from the frozen Seed 636 primary population, four per active-pit-stone bin 17-21. For each selected root, query every legal root action and compute exact final-score margins from the root player's perspective, including extra turns. Repeat each full solve identically for deterministic verification. No other state may be queried.",
+  "experiment_id": "seed640-prospective-exact-oracle-feasibility-calibration",
+  "experiment_type": "exact_solver_feasibility_calibration",
+  "exposure_classification": "known-exposure-screened; inherited P-E4 exposure unresolved",
+  "execution_environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "HOME": "/home/alex",
+    "LANG": "C.UTF-8",
+    "LC_ALL": "C.UTF-8",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PATH": "/home/alex/.local/share/mise/installs/gh/2.93.0/gh_2.93.0_linux_amd64/bin:/usr/bin:/bin",
+    "PYTHONHASHSEED": "0"
+  },
+  "runtime_identity": {
+    "python_executable": "/usr/bin/python",
+    "python_version": "3.14.7",
+    "git_path": "/usr/bin/git",
+    "git_version": "git version 2.55.0",
+    "gh_path": "/home/alex/.local/share/mise/installs/gh/2.93.0/gh_2.93.0_linux_amd64/bin/gh",
+    "gh_version": "gh version 2.93.0 (2026-05-27)",
+    "compiler_path": "/usr/bin/g++",
+    "compiler_version": "g++ (GCC) 16.2.1 20260810",
+    "zstd_path": "/usr/bin/zstd",
+    "zstd_version": "*** Zstandard CLI (64-bit) v1.5.7, by Yann Collet ***",
+    "platform": "Linux-7.2.6-arch2-1-x86_64-with-glibc2.44"
+  },
+  "historical_measurements": {
+    "seed559_native_startup_ms": 1.601267,
+    "seed559_tablebase_prewarm_ms": 3877.884216,
+    "seed559_warm_exact_mean_ms": 0.109769404296875,
+    "seed559_warm_exact_p95_ms": 0.127474,
+    "unit_correction": "The prior Seed 623 text labeled 3877.884 as seconds; Seed 559 recorded 3877.884 milliseconds."
+  },
+  "hypothesis": "The authenticated Seed 559 tier-21 exact-oracle implementation can provide complete deterministic exact legal-action margins on 20 preregistered Seed 636 states within a resource envelope that projects the complete 512-state oracle workload to at most 24 hours and the registered memory limit.",
+  "input_artifacts": {
+    "/home/alex/Mancala/ai/.tmp/kalah_v1_21.kvtb": "f126f64be2010abae6bd5f3b369b40a1cb7497b5f6903914c7ba9be0037a41a7",
+    "/home/alex/Mancala/ai/.tmp/kalah_v1_tablebase_build/kalah_v1_tablebase": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+    "/home/alex/Mancala/ai/docs/data/seed559-fixed-position-feasibility/run-0003": "79522f0588a7258cf02d10b0907215d1e2025ba755fa03890ccd0696460db7f8",
+    "/home/alex/Mancala/ai/docs/data/seed636-prospective-population/attempt-0001": "ca814374820156221dcd8cfe8fd401cde561e3338c43dc25886583418ce30bdf",
+    "/home/alex/Mancala/ai/docs/data/seed639-prospective-policy-prior-classification/attempt-0002": "fef2b1d8dddf4ae3251ff7a8861aecfbe5e0562a57fdae258a24f0c79d25c4af",
+    "/home/alex/Mancala/ai/.worktrees/seed640-prospective-exact-oracle-feasibility-calibration/docs/data/seed640-prospective-exact-oracle-feasibility-calibration/calibration-cohort.json": "ce2cc8dfd462fb85433b8ed469bbbaec1ac20e77c89502aff8194471c124fa6b",
+    "/home/alex/Mancala/ai/.worktrees/seed640-prospective-exact-oracle-feasibility-calibration/docs/seed623-prospective-exact-quality-benchmark.md": "8646d7acaae2501259af0c2af8f385e1776e35e9780772dac3811f43be27cc99",
+    "/home/alex/Mancala/ai/native/kalah_v1_tablebase/build.sh": "0b79f212e32bbf687d9d0b43937c11839fc110d979ca69ff55ff47f4ed7923f8",
+    "/home/alex/Mancala/ai/native/kalah_v1_tablebase/kalah_v1_tablebase.cc": "15547ffccaecf940c02fd9e74fc2f52db15dca9718cadbe455e08ea1f4e20956",
+    "/home/alex/mancala-ai-experiment-archives/seed636-prospective-population--attempt-0001.archive-manifest.json": "057358aad2d72b733a29019c21f7a3f0a9b7d68e37cd5ea2954660e59c366bc5",
+    "/home/alex/mancala-ai-experiment-archives/seed636-prospective-population--attempt-0001.tar.zst": "d6e454f889e6155d7dccf3bf81e6769989896389d401fc5bf4cbd058059c8bf1"
+  },
+  "objective": "Calibrate the exact oracle on exactly 20 immutable Seed 636 states, four per active-pit-stone bin 17 through 21, measuring startup, tablebase prewarm, per-action latency, total runtime, peak RSS, deterministic repeated results, and independent solver agreement; do not solve any other state.",
+  "oracle_identity": {
+    "build_recipe": "g++ -std=c++17 -O3 -Wall -Wextra -Werror native/kalah_v1_tablebase/kalah_v1_tablebase.cc -o <fresh-output>",
+    "compiler": "g++ (GCC) 16.2.1 20260810",
+    "native_sha256": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+    "objective": "Exact final-score margin from the root player's perspective; correctly preserve root perspective across extra turns.",
+    "platform": "Linux-7.2.6-arch2-1-x86_64-with-glibc2.44",
+    "python_runtime": "Python 3.14.7; exact runtime recorded in the post-merge freeze",
+    "provenance": "Authenticated Seed 559 run-0003 execution-freeze native_sha256/tablebase_sha256 and retained native oracle records; source and build recipe are registered inputs.",
+    "rules_compatibility": "Preliminary independent C++ versus canonical Python rules compatibility audit accepted by independent reviewer; reproduce the audited constraints and bind the audit evidence in this registration PR.",
+    "source_sha256": "15547ffccaecf940c02fd9e74fc2f52db15dca9718cadbe455e08ea1f4e20956",
+    "state_orientation": "KVTB1 canonical native state orientation, authenticated against canonical Kalah state and root-player perspective.",
+    "tablebase_format": "KVTB1",
+    "tablebase_identity": "kalah_v1 exact tablebase, maximum supported tier 21",
+    "tablebase_sha256": "f126f64be2010abae6bd5f3b369b40a1cb7497b5f6903914c7ba9be0037a41a7"
+  },
+  "population_identity": {
+    "seed636_archive_sha256": "d6e454f889e6155d7dccf3bf81e6769989896389d401fc5bf4cbd058059c8bf1",
+    "selected_inventory_sha256": "6c6b1f680b2177cb67c79a9a642216703f160131034fbf8fe86e8130910ed077",
+    "selected_state_manifest_sha256": "d7e095f749c14a429162be91dd3bb5f67b685fab04808658f7f26ac7882c8fab",
+    "full_population_legal_action_pairs": 2003,
+    "calibration_cohort_sha256": "ce2cc8dfd462fb85433b8ed469bbbaec1ac20e77c89502aff8194471c124fa6b",
+    "preparation_readiness_path": "docs/data/seed640-prospective-exact-oracle-feasibility-calibration/preparation-readiness-v6.json",
+    "preparation_readiness_sha256": "26ce428b8f150e4b8474036d72e92101518560469f5e0937f7eb6aeea196e12d",
+    "freeze_spec_template_path": "docs/data/seed640-prospective-exact-oracle-feasibility-calibration/freeze-spec-template-v3.json",
+    "freeze_spec_template_sha256": "be516f5fb8eeb1c464e0352d5c93af03d9616ca9aba3ac9d93e51d90a5de0602",
+    "independent_build_audit_path": "docs/data/seed640-prospective-exact-oracle-feasibility-calibration/independent-build-audit-v3.json",
+    "independent_build_audit_sha256": "88da32ccd46725e949904873288c5f84a670cf64eaf1908d93145af7f384f067"
+  },
+  "random_seeds": [],
+  "registered_at": "2026-11-28T17:30:16.894793+00:00",
+  "resource_budgets": {
+    "cpu_time_limit_seconds": 86400,
+    "execution_concurrency": 1,
+    "expected_runtime_seconds": 600,
+    "minimum_free_disk_bytes": 2147483648,
+    "output_and_temporary_storage_limit_bytes": 5368709120,
+    "process_rss_limit_bytes": 17179869184,
+    "projected_full_oracle_wall_time_limit_seconds": 86400,
+    "wall_time_limit_seconds": 86400,
+    "worker_count": 1
+  },
+  "authorization_contract": "seed640-registration-pr-authorization-v1",
+  "protocol_documents": {
+    "docs/experiment-execution-protocol.md": "69a77cdc24e2828f92d8d9eb96c75f619aa594240910c1684835fc1245519d6b",
+    "docs/seed623-prospective-exact-quality-benchmark.md": "8646d7acaae2501259af0c2af8f385e1776e35e9780772dac3811f43be27cc99",
+    "docs/seed623-631-execution-contract-amendment.md": "633742139061227f1543ff7c1360f5d8e5b97eafb50a4755b2a7b47afcc033eb"
+  },
+  "schema": "mancala-experiment-registration-v1",
+  "scientific_acceptance_criteria": [
+    "Authenticate Seed 636 completed population, archive, selected-state manifest, and Seed 639 independently verified evidence against recorded hashes before any oracle process starts.",
+    "Reproduce and persist exactly 20 selection records from the frozen Seed 636 selected-state manifest/population, using only the specified zero-based indices and exactly four roots in each active-pit-stone bin 17-21; no regeneration, replacement, or population modification.",
+    "Authenticate native probe and tier-21 tablebase hashes, source identity, reproducible build recipe/compiler/platform, independent compatibility audit, KVTB1 identity, state orientation, objective, and history to Seed 559.",
+    "For all 20 roots, query every legal root action and report exact integer final-score margins from the root player's perspective with correct extra-turn handling; no missing actions, fallback values, or partial roots.",
+    "Repeat exact results deterministically and require exact equality of full per-action integer margin maps and optimal-action sets, preserving all ties.",
+    "Independent solver or independently rebuilt solver agrees on every action margin and exact optimal-action set for all 20 roots.",
+    "Measured complete workload projection for all 512 states is at most 86400 seconds, with transparent scaling that includes startup/prewarm and per-action work.",
+    "Peak RSS is within the registered 17179869184-byte hardware limit; report measured peak and projection/memory basis.",
+    "Preserve all diagnostics and failed/partial evidence; any gate failure stops the study and does not authorize retries or the full 512-state oracle workload."
+  ],
+  "scientific_protocol": "Seed 623 prospective exact-quality benchmark section Exact-oracle protocol and feasibility gates, restricted to its separate 20-state feasibility calibration; selection indices supplied by independent reviewer and frozen in the registration.",
+  "selection_indices_by_active_pit_stones": {
+    "17": [
+      44,
+      56,
+      55,
+      11
+    ],
+    "18": [
+      148,
+      173,
+      110,
+      168
+    ],
+    "19": [
+      223,
+      230,
+      275,
+      277
+    ],
+    "20": [
+      359,
+      364,
+      314,
+      360
+    ],
+    "21": [
+      419,
+      452,
+      493,
+      458
+    ]
+  },
+  "stop_conditions": [
+    "Stop before launching native solver if any frozen population, Seed 639 evidence, archive, tablebase, executable/source identity, build recipe, compatibility condition, or runtime preflight fails.",
+    "Stop immediately on any illegal or missing action, perspective/extra-turn ambiguity, non-determinism, independent-solver mismatch, resource limit breach, or incomplete output.",
+    "Do not retry, replace states, regenerate the population, alter frozen parameters, or run any oracle query outside the 20 registered roots.",
+    "This registration authorizes calibration only, not the complete 512-state oracle workload, MCTS, training, evaluation games, or candidate promotion."
+  ]
+}
