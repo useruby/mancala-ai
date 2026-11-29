@@ -1,0 +1,21 @@
+{
+  "binary_path": "/home/alex/Mancala/ai/.tmp/seed641-independent-build-v2/kalah_v1_tablebase",
+  "binary_sha256": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+  "build_result": "passed",
+  "command": [
+    "/usr/bin/g++",
+    "-std=c++17",
+    "-O3",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "native/kalah_v1_tablebase/kalah_v1_tablebase.cc",
+    "-o",
+    "/home/alex/Mancala/ai/.tmp/seed641-independent-build-v2/kalah_v1_tablebase"
+  ],
+  "expected_sha256": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+  "probe_started": false,
+  "production_queries": 0,
+  "schema": "seed641-independent-build-v1",
+  "tablebase_opened": false
+}
