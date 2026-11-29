@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import resource
 import signal
@@ -20,6 +21,9 @@ from ml.alphazero_lite.experiment_lifecycle import artifact_sha256
 from ml.alphazero_lite.seed641_authorization import validate_attempt
 
 ACTION_COUNT = 2003
+POPULATION_SIZE = 512
+CALIBRATION_OVERLAP_ROOTS = 20
+CALIBRATION_ACTION_MAPS_VERIFIED = 20
 BIN_COUNTS = {"17": 103, "18": 103, "19": 102, "20": 102, "21": 102}
 EXPECTED_BINARY_SHA256 = (
     "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48"
@@ -152,6 +156,151 @@ def _validate_row(row: dict[str, Any], source: dict[str, Any], index: int) -> No
         raise ValueError(f"seed641_output_regret_wdl_or_tie_mismatch:{index}")
 
 
+def _finite_nonnegative(value: Any, label: str) -> float:
+    if type(value) not in {int, float} or not math.isfinite(float(value)) or value < 0:
+        raise ValueError(f"seed641_resource_receipt_invalid:{label}")
+    return float(value)
+
+
+def _validate_primary_resource_receipts(
+    *,
+    attempt_dir: Path,
+    registration: dict[str, Any],
+    result_summary: dict[str, Any],
+    execution_receipt: dict[str, Any],
+    primary: list[dict[str, Any]],
+    rebuilt: list[dict[str, Any]],
+    output_copies: dict[str, Path],
+) -> dict[str, Any]:
+    terminal = json.loads((attempt_dir / "completed.json").read_bytes())
+    budgets = registration["resource_budgets"]
+    domain_elapsed = _finite_nonnegative(
+        result_summary.get("elapsed_seconds"), "domain_elapsed_seconds"
+    )
+    lifecycle_elapsed = _finite_nonnegative(
+        terminal.get("elapsed_seconds"), "lifecycle_elapsed_seconds"
+    )
+    domain_cpu = _finite_nonnegative(
+        result_summary.get("cpu_seconds"), "domain_cpu_seconds"
+    )
+    usage = terminal.get("resource_usage_delta", {})
+    if (
+        usage.get("max_rss_scope")
+        != "supervisor_children_high_water_including_prior_children"
+    ):
+        raise ValueError("seed641_lifecycle_rss_scope_receipt_invalid")
+    lifecycle_cpu = _finite_nonnegative(
+        usage.get("user_cpu_seconds"), "lifecycle_user_cpu_seconds"
+    ) + _finite_nonnegative(
+        usage.get("system_cpu_seconds"), "lifecycle_system_cpu_seconds"
+    )
+    domain_peak = _finite_nonnegative(
+        result_summary.get("peak_rss_bytes"), "domain_peak_rss_bytes"
+    )
+    lifecycle_rss_units = _finite_nonnegative(
+        usage.get("max_rss_platform_units"), "lifecycle_peak_rss_units"
+    )
+    lifecycle_peak = lifecycle_rss_units * 1024
+    domain_storage = _finite_nonnegative(
+        result_summary.get("output_storage_bytes"), "domain_output_storage_bytes"
+    )
+    receipt_storage = _finite_nonnegative(
+        execution_receipt.get("output_storage_bytes"), "receipt_output_storage_bytes"
+    )
+    free_disk = terminal.get("free_disk_bytes_before")
+    if type(free_disk) is not int or free_disk < budgets["minimum_free_disk_bytes"]:
+        raise ValueError("seed641_lifecycle_free_disk_receipt_invalid")
+    if terminal.get("status") != "completed" or terminal.get("exit_status") != 0:
+        raise ValueError("seed641_lifecycle_terminal_receipt_invalid")
+    if execution_receipt.get("status") != "completed":
+        raise ValueError("seed641_execution_resource_receipt_invalid")
+    if (
+        execution_receipt.get("state_count") != result_summary.get("state_count")
+        or execution_receipt.get("legal_action_margin_count")
+        != result_summary.get("legal_action_margin_count")
+        or execution_receipt.get("elapsed_seconds")
+        != result_summary.get("elapsed_seconds")
+        or execution_receipt.get("cpu_seconds") != result_summary.get("cpu_seconds")
+        or execution_receipt.get("peak_rss_bytes")
+        != result_summary.get("peak_rss_bytes")
+    ):
+        raise ValueError("seed641_execution_receipt_binding_invalid")
+    if lifecycle_elapsed + 1e-6 < domain_elapsed:
+        raise ValueError("seed641_elapsed_measurements_disagree")
+    # The domain receipt includes the solver/build children; the lifecycle
+    # supervisor's CPU delta primarily measures the Python child itself.
+    if domain_cpu + 0.5 < lifecycle_cpu:
+        raise ValueError("seed641_cpu_measurements_disagree")
+
+    per_pass_peaks = []
+    for label, rows in (("primary", primary), ("rebuilt", rebuilt)):
+        pass_peak = 0.0
+        for index, row in enumerate(rows):
+            native_peak = _finite_nonnegative(
+                row.get("native_peak_rss_bytes"), f"{label}_native_peak_{index}"
+            )
+            combined_peak = _finite_nonnegative(
+                row.get("combined_peak_rss_bytes"), f"{label}_combined_peak_{index}"
+            )
+            if combined_peak < native_peak:
+                raise ValueError(f"seed641_resource_row_peak_invalid:{label}:{index}")
+            pass_peak = max(pass_peak, combined_peak)
+        per_pass_peaks.append(pass_peak)
+    reconstructed_peak = max(per_pass_peaks, default=0.0)
+    if reconstructed_peak != domain_peak:
+        raise ValueError("seed641_peak_rss_measurements_disagree")
+
+    output_path_names = (
+        "authorization.json",
+        "execution-receipt.json",
+        "primary-results.jsonl",
+        "rebuilt-results.jsonl",
+        "results.json",
+        "independent-build/build-receipt.json",
+        "independent-build/kalah_v1_tablebase",
+    )
+    reconstructed_storage = sum(
+        output_copies[name].stat().st_size for name in output_path_names
+    )
+    reconstructed_domain_storage = (
+        reconstructed_storage - output_copies["execution-receipt.json"].stat().st_size
+    )
+    if (
+        receipt_storage != reconstructed_storage
+        or domain_storage != reconstructed_domain_storage
+    ):
+        raise ValueError("seed641_storage_measurements_disagree")
+
+    cpu_limit = budgets["cpu_time_limit_seconds"]
+    rss_limit = budgets["process_rss_limit_bytes"]
+    storage_limit = budgets["output_and_temporary_storage_limit_bytes"]
+    wall_limit = budgets["wall_time_limit_seconds"]
+    if (
+        domain_elapsed > wall_limit
+        or lifecycle_elapsed > wall_limit
+        or domain_cpu > cpu_limit
+        or lifecycle_cpu > cpu_limit
+        or domain_peak > rss_limit
+        or lifecycle_peak > rss_limit
+        or receipt_storage > storage_limit
+    ):
+        raise ValueError("seed641_primary_resource_acceptance_limit_failed")
+    return {
+        "domain_elapsed_seconds": domain_elapsed,
+        "lifecycle_elapsed_seconds": lifecycle_elapsed,
+        "domain_cpu_seconds": domain_cpu,
+        "lifecycle_cpu_seconds": lifecycle_cpu,
+        "domain_peak_rss_bytes": int(domain_peak),
+        "lifecycle_peak_rss_bytes": int(lifecycle_peak),
+        "domain_output_storage_bytes": int(domain_storage),
+        "lifecycle_output_storage_bytes": int(receipt_storage),
+        "registered_wall_limit_seconds": wall_limit,
+        "registered_cpu_limit_seconds": cpu_limit,
+        "registered_rss_limit_bytes": rss_limit,
+        "registered_storage_limit_bytes": storage_limit,
+    }
+
+
 def verify(
     attempt_dir: Path,
     *,
@@ -224,7 +373,10 @@ def verify(
         or seed639_subset.get("selected_count") != 64
     ):
         raise ValueError("seed641_physical_seed639_evidence_invalid")
-    if len(population) != 512 or len(manifest.get("states", [])) != 512:
+    if (
+        len(population) != POPULATION_SIZE
+        or len(manifest.get("states", [])) != POPULATION_SIZE
+    ):
         raise ValueError("seed641_physical_population_size_invalid")
     source_rows = []
     quotas = dict.fromkeys(BIN_COUNTS, 0)
@@ -287,7 +439,7 @@ def verify(
         json.loads(line)
         for line in output_copies["rebuilt-results.jsonl"].read_text().splitlines()
     ]
-    if len(primary) != 512 or len(rebuilt) != 512:
+    if len(primary) != POPULATION_SIZE or len(rebuilt) != POPULATION_SIZE:
         raise ValueError("seed641_persisted_record_count_invalid")
     result_summary = json.loads(output_copies["results.json"].read_bytes())
     execution_receipt = json.loads(output_copies["execution-receipt.json"].read_bytes())
@@ -295,7 +447,7 @@ def verify(
         output_copies["independent-build/build-receipt.json"].read_bytes()
     )
     if (
-        result_summary.get("state_count") != 512
+        result_summary.get("state_count") != POPULATION_SIZE
         or result_summary.get("legal_action_margin_count") != ACTION_COUNT
         or result_summary.get("experiment_id") != registration["experiment_id"]
         or result_summary.get("source_commit")
@@ -308,7 +460,7 @@ def verify(
         or result_summary.get("rebuilt_sha256")
         != _sha(output_copies["rebuilt-results.jsonl"].read_bytes())
         or execution_receipt.get("status") != "completed"
-        or execution_receipt.get("state_count") != 512
+        or execution_receipt.get("state_count") != POPULATION_SIZE
         or execution_receipt.get("legal_action_margin_count") != ACTION_COUNT
         or build_receipt.get("binary_sha256") != EXPECTED_BINARY_SHA256
         or build_receipt.get("source_sha256") != EXPECTED_SOURCE_SHA256
@@ -322,6 +474,15 @@ def verify(
         _validate_row(rebuilt[i], source, i)
         if primary[i]["action_margins"] != rebuilt[i]["action_margins"]:
             raise ValueError(f"seed641_persisted_solver_disagreement:{i}")
+    resource_verification = _validate_primary_resource_receipts(
+        attempt_dir=attempt_dir,
+        registration=registration,
+        result_summary=result_summary,
+        execution_receipt=execution_receipt,
+        primary=primary,
+        rebuilt=rebuilt,
+        output_copies=output_copies,
+    )
 
     # Rebuild from the copied registered C++ source, then query every state.
     source_copy = physical_copy_root / "native-source.cc"
@@ -383,7 +544,8 @@ def verify(
     )
     if (
         calibration_verification.get("status") != "passed"
-        or calibration_verification.get("legal_action_margin_maps_verified") != 20
+        or calibration_verification.get("legal_action_margin_maps_verified")
+        != CALIBRATION_ACTION_MAPS_VERIFIED
         or calibration_authorization.get("registration_pr_authorization", {}).get(
             "merged_by"
         )
@@ -403,7 +565,7 @@ def verify(
                 or previous["optimal_actions"] != row["optimal_actions"]
             ):
                 raise ValueError("seed641_seed640_calibration_overlap_mismatch")
-    if overlap_count != 20:
+    if overlap_count != CALIBRATION_OVERLAP_ROOTS:
         raise ValueError("seed641_seed640_overlap_count_invalid")
 
     elapsed = time.monotonic() - total_started
@@ -460,6 +622,7 @@ def verify(
         "independent_verifier_peak_rss_bytes": peak_rss_bytes,
         "independent_verifier_child_peak_rss_bytes": child_peak_rss_bytes,
         "physical_copy_storage_bytes": physical_storage_bytes,
+        "primary_resource_reconstruction": resource_verification,
         "regrets_wdl_legality_identity_and_ties_reconstructed": True,
         "all_margins_reproduced": True,
     }

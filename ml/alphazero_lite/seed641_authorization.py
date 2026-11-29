@@ -26,6 +26,30 @@ def _git(root: Path, *args: str) -> str:
     ).stdout.strip()
 
 
+def _git_bytes(root: Path, *args: str) -> bytes:
+    return subprocess.run(
+        ["git", "-C", str(root), *args], check=True, capture_output=True
+    ).stdout
+
+
+def _is_ancestor(root: Path, ancestor: str, descendant: str) -> bool:
+    return (
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(root),
+                "merge-base",
+                "--is-ancestor",
+                ancestor,
+                descendant,
+            ],
+            capture_output=True,
+        ).returncode
+        == 0
+    )
+
+
 def _github_json(endpoint: str) -> Any:
     result = subprocess.run(
         ["gh", "api", endpoint], check=True, capture_output=True, text=True
@@ -75,8 +99,8 @@ def authorize_execution(registration_path: Path, source_commit: str) -> dict[str
     if registration_path.resolve().relative_to(root).as_posix() != REGISTRATION_PATH:
         raise PermissionError("seed641_registration_path_invalid")
     if (
-        _git(root, "show", f"{source_commit}:{REGISTRATION_PATH}")
-        != registration_raw.decode()
+        _git_bytes(root, "show", f"{source_commit}:{REGISTRATION_PATH}")
+        != registration_raw
     ):
         raise PermissionError("seed641_registration_blob_mismatch")
 
@@ -89,6 +113,7 @@ def authorize_execution(registration_path: Path, source_commit: str) -> dict[str
             continue
         pull = _github_json(f"repos/{REPOSITORY}/pulls/{number}")
         base = pull.get("base", {})
+        base_commit = base.get("sha")
         if (
             pull.get("state") != "closed"
             or not pull.get("merged_at")
@@ -96,7 +121,26 @@ def authorize_execution(registration_path: Path, source_commit: str) -> dict[str
             or pull.get("merge_commit_sha") != source_commit
             or base.get("ref") != "main"
             or base.get("repo", {}).get("full_name") != REPOSITORY
+            or not isinstance(base_commit, str)
+            or _git(root, "rev-parse", "--verify", f"{base_commit}^{{commit}}")
+            != base_commit
+            or not _is_ancestor(root, base_commit, source_commit)
+            or not isinstance(pull.get("head", {}).get("sha"), str)
+            or not _is_ancestor(root, pull["head"]["sha"], source_commit)
         ):
+            continue
+        changed_files = _github_json(
+            f"repos/{REPOSITORY}/pulls/{number}/files?per_page=100"
+        )
+        if not any(file.get("filename") == REGISTRATION_PATH for file in changed_files):
+            continue
+        try:
+            prior_registration = _git_bytes(
+                root, "show", f"{base_commit}:{REGISTRATION_PATH}"
+            )
+        except subprocess.CalledProcessError:
+            prior_registration = None
+        if prior_registration == registration_raw:
             continue
         for relative, expected in registration["protocol_documents"].items():
             if Path(relative).is_absolute() or ".." in Path(relative).parts:
@@ -137,6 +181,19 @@ def validate_attempt(attempt_dir: Path, *, purpose: str) -> dict[str, Any]:
     registration, path = experiment_lifecycle.load_worktree_registration(worktree)
     if path != REGISTRATION_PATH:
         raise PermissionError("seed641_attempt_registration_invalid")
+    experiment_lifecycle._validate_experiment_worktree(worktree)
+    if (
+        manifest.get("schema") != experiment_lifecycle.SCHEMA
+        or manifest.get("status") != "frozen"
+        or manifest.get("worktree_path") != str(worktree)
+        or manifest.get("experiment_type") != registration["experiment_type"]
+        or manifest.get("authorization_reference")
+        != registration.get("authorization_reference")
+        or manifest.get("hypothesis") != registration["hypothesis"]
+        or manifest.get("objective") != registration["objective"]
+        or manifest.get("base_commit") != registration["base_commit"]
+    ):
+        raise PermissionError("seed641_lifecycle_manifest_registration_binding_invalid")
     authorization = authorize_execution(worktree / path, manifest["source_commit"])
     expected = build_freeze_spec(worktree)
     expected["configuration"]["registration_pr_authorization"] = authorization
@@ -149,6 +206,11 @@ def validate_attempt(attempt_dir: Path, *, purpose: str) -> dict[str, Any]:
         str(Path(path).absolute()): digest
         for path, digest in registration["input_artifacts"].items()
     }
+    current_commit = _git(worktree, "rev-parse", "HEAD")
+    current_tree = _git(worktree, "rev-parse", "HEAD^{tree}")
+    registration_digest = hashlib.sha256(
+        (worktree / REGISTRATION_PATH).read_bytes()
+    ).hexdigest()
     expected_budget = {
         "expected_runtime_seconds": expected["expected_runtime_seconds"],
         "wall_time_limit_seconds": expected["wall_time_limit_seconds"],
@@ -159,8 +221,11 @@ def validate_attempt(attempt_dir: Path, *, purpose: str) -> dict[str, Any]:
         manifest.get("experiment_id") != EXPERIMENT_ID
         or manifest.get("attempt_id") != ATTEMPT_ID
         or manifest.get("registration_path") != REGISTRATION_PATH
+        or manifest.get("registration_sha256") != registration_digest
         or manifest.get("source_commit") != authorization["merge_commit"]
         or manifest.get("execution_source_identity") != authorization["source_tree"]
+        or manifest.get("source_commit") != current_commit
+        or manifest.get("execution_source_identity") != current_tree
         or manifest.get("configuration") != expected["configuration"]
         or manifest.get("command") != expected["command"]
         or manifest.get("input_artifacts") != expected_inputs

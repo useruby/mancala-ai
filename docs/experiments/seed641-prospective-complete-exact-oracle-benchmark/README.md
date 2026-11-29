@@ -27,7 +27,7 @@ independent verification.
 
 ## Preparation status
 
-`docs/data/seed641-prospective-complete-exact-oracle-benchmark/readiness-v10.json`
+`docs/data/seed641-prospective-complete-exact-oracle-benchmark/readiness-v14.json`
 records a successful non-solving check of all frozen source inputs, all 512
 states, 2,003 legal action pairs, quotas, the Seed 639 subset, and accepted Seed
 640 calibration evidence. `docs/data/seed641-prospective-complete-exact-oracle-benchmark/independent-build-audit-v2.json`

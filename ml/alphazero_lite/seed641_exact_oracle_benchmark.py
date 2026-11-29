@@ -37,6 +37,18 @@ CALIBRATION_OVERLAP_ROOTS = 20
 MEMORY_LIMIT_BYTES = 17_179_869_184
 WALL_LIMIT_SECONDS = 86_400
 CPU_LIMIT_SECONDS = 86_400
+ATTEMPT_OUTPUTS = [
+    "authorization.json",
+    "execution-receipt.json",
+    "primary-results.jsonl",
+    "rebuilt-results.jsonl",
+    "results.json",
+    "independent-build/build-receipt.json",
+    "independent-build/kalah_v1_tablebase",
+]
+RESOURCE_TRACKED_OUTPUTS = [
+    output for output in ATTEMPT_OUTPUTS if output != "execution-receipt.json"
+]
 
 
 def _json_bytes(value: Any) -> bytes:
@@ -300,6 +312,9 @@ def readiness_check(worktree: Path, output_path: Path) -> dict[str, Any]:
     if path != REGISTRATION_PATH:
         raise ValueError("seed641_registration_path_invalid")
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    for key, expected in registration["execution_environment"].items():
+        if os.environ.get(key) != expected:
+            raise RuntimeError(f"seed641_execution_environment_mismatch:{key}")
     for relative, expected in registration["protocol_documents"].items():
         if _sha256((worktree / relative).read_bytes()) != expected:
             raise ValueError(f"seed641_protocol_document_hash_mismatch:{relative}")
@@ -412,6 +427,7 @@ def build_freeze_spec(worktree: Path) -> dict[str, Any]:
     registration, path = load_worktree_registration(worktree)
     if path != REGISTRATION_PATH:
         raise ValueError("seed641_freeze_registration_invalid")
+    inputs = registration["input_artifacts"]
     runtime = registration["runtime_identity"]
     for executable_key, version_key, args in (
         ("compiler_path", "compiler_version", ["--version"]),
@@ -443,11 +459,16 @@ def build_freeze_spec(worktree: Path) -> dict[str, Any]:
             "selected_inventory_sha256": registration["population_identity"][
                 "selected_inventory_sha256"
             ],
-            "seed639_subset_sha256": registration["input_artifacts"][
-                "/home/alex/Mancala/ai/docs/data/seed639-prospective-policy-prior-classification/attempt-0002/diagnostic-subset.json"
+            "seed639_subset_sha256": inputs[
+                str(_registered_path(inputs, "/diagnostic-subset.json"))
             ],
-            "seed640_attempt_sha256": registration["input_artifacts"][
-                "/home/alex/Mancala/ai/docs/data/seed640-prospective-exact-oracle-feasibility-calibration/attempt-0001"
+            "seed640_attempt_sha256": inputs[
+                str(
+                    _registered_path(
+                        inputs,
+                        "seed640-prospective-exact-oracle-feasibility-calibration/attempt-0001",
+                    )
+                )
             ],
             "native_sha256": NATIVE_SHA256,
             "tablebase_sha256": TABLEBASE_SHA256,
@@ -478,15 +499,7 @@ def build_freeze_spec(worktree: Path) -> dict[str, Any]:
                 "output_and_temporary_storage_limit_bytes"
             ],
         },
-        "outputs": [
-            "authorization.json",
-            "execution-receipt.json",
-            "primary-results.jsonl",
-            "rebuilt-results.jsonl",
-            "results.json",
-            "independent-build/build-receipt.json",
-            "independent-build/kalah_v1_tablebase",
-        ],
+        "outputs": ATTEMPT_OUTPUTS,
         "publication_outputs": [
             "authorization.json",
             "execution-receipt.json",
@@ -741,7 +754,11 @@ def _run_benchmark(attempt_dir: Path) -> dict[str, Any]:
             (json.dumps(result, indent=2, sort_keys=True) + "\n").encode()
         )
         output_bytes = (
-            sum(path.stat().st_size for path in output_dir.rglob("*") if path.is_file())
+            sum(
+                (output_dir / path).stat().st_size
+                for path in RESOURCE_TRACKED_OUTPUTS
+                if path != "results.json"
+            )
             + summary_bytes
         )
         if result["output_storage_bytes"] == output_bytes:
@@ -749,7 +766,7 @@ def _run_benchmark(attempt_dir: Path) -> dict[str, Any]:
         result["output_storage_bytes"] = output_bytes
     _write_json_exclusive(output_dir / "results.json", result)
     output_bytes = sum(
-        path.stat().st_size for path in output_dir.rglob("*") if path.is_file()
+        (output_dir / path).stat().st_size for path in RESOURCE_TRACKED_OUTPUTS
     )
     if output_bytes != result["output_storage_bytes"]:
         raise RuntimeError("seed641_output_storage_measurement_inconsistent")
@@ -803,7 +820,7 @@ def run_benchmark(attempt_dir: Path) -> dict[str, Any]:
         "output_storage_bytes": result["output_storage_bytes"],
     }
     receipt_base_bytes = sum(
-        path.stat().st_size for path in attempt_dir.rglob("*") if path.is_file()
+        (attempt_dir / path).stat().st_size for path in RESOURCE_TRACKED_OUTPUTS
     )
     for _ in range(4):
         receipt_bytes = len(

@@ -17,7 +17,11 @@ from ml.alphazero_lite.seed641_exact_oracle_benchmark import (
     _action_labels,
 )
 from ml.alphazero_lite import seed641_exact_oracle_benchmark as benchmark
-from ml.alphazero_lite.verify_seed641_exact_oracle_benchmark import _validate_row
+from ml.alphazero_lite.verify_seed641_exact_oracle_benchmark import (
+    _finite_nonnegative,
+    _validate_primary_resource_receipts,
+    _validate_row,
+)
 
 
 def _git(root: Path, *args: str) -> str:
@@ -70,6 +74,139 @@ def test_independent_row_verifier_rejects_wrong_regret_and_wdl() -> None:
     row["action_wdl"] = {"0": "draw"}
     with pytest.raises(ValueError, match="regret_wdl_or_tie"):
         _validate_row(row, source, 0)
+
+
+def test_resource_verifier_rejects_nonfinite_lifecycle_measurement(
+    tmp_path: Path,
+) -> None:
+    attempt = tmp_path / "attempt-0001"
+    attempt.mkdir()
+    (attempt / "completed.json").write_text(
+        json.dumps(
+            {
+                "status": "completed",
+                "exit_status": 0,
+                "elapsed_seconds": 1.0,
+                "free_disk_bytes_before": 10_000,
+                "resource_usage_delta": {
+                    "user_cpu_seconds": float("nan"),
+                    "system_cpu_seconds": 0.1,
+                    "max_rss_platform_units": 100,
+                    "max_rss_scope": "supervisor_children_high_water_including_prior_children",
+                },
+            }
+        )
+    )
+    with pytest.raises(ValueError, match="lifecycle_user_cpu_seconds"):
+        _validate_primary_resource_receipts(
+            attempt_dir=attempt,
+            registration={
+                "resource_budgets": {
+                    "minimum_free_disk_bytes": 1,
+                    "wall_time_limit_seconds": 10,
+                    "cpu_time_limit_seconds": 10,
+                    "process_rss_limit_bytes": 10_000_000,
+                    "output_and_temporary_storage_limit_bytes": 10_000_000,
+                }
+            },
+            result_summary={
+                "state_count": 1,
+                "legal_action_margin_count": 1,
+                "elapsed_seconds": 1.0,
+                "cpu_seconds": 1.0,
+                "peak_rss_bytes": 1024,
+                "output_storage_bytes": 0,
+            },
+            execution_receipt={
+                "status": "completed",
+                "state_count": 512,
+                "legal_action_margin_count": 2003,
+                "elapsed_seconds": 1.0,
+                "cpu_seconds": 1.0,
+                "peak_rss_bytes": 1024,
+                "output_storage_bytes": 0,
+            },
+            primary=[],
+            rebuilt=[],
+            output_copies={},
+        )
+    with pytest.raises(ValueError, match="measurement"):
+        _finite_nonnegative(float("inf"), "measurement")
+
+
+def test_resource_verifier_rejects_measurements_over_registered_budget(
+    tmp_path: Path,
+) -> None:
+    attempt = tmp_path / "attempt-0001"
+    attempt.mkdir()
+    (attempt / "completed.json").write_text(
+        json.dumps(
+            {
+                "status": "completed",
+                "exit_status": 0,
+                "elapsed_seconds": 1.0,
+                "free_disk_bytes_before": 10_000,
+                "resource_usage_delta": {
+                    "user_cpu_seconds": 5.0,
+                    "system_cpu_seconds": 1.0,
+                    "max_rss_platform_units": 0.5,
+                    "max_rss_scope": "supervisor_children_high_water_including_prior_children",
+                },
+            }
+        )
+    )
+    output_names = (
+        "authorization.json",
+        "execution-receipt.json",
+        "primary-results.jsonl",
+        "rebuilt-results.jsonl",
+        "results.json",
+        "independent-build/build-receipt.json",
+        "independent-build/kalah_v1_tablebase",
+    )
+    output_copies = {}
+    for index, name in enumerate(output_names):
+        path = tmp_path / f"copy-{index}"
+        path.write_bytes(b"x" * (index + 1))
+        output_copies[name] = path
+    storage_bytes = sum(path.stat().st_size for path in output_copies.values())
+    result_summary = {
+        "state_count": 1,
+        "legal_action_margin_count": 1,
+        "elapsed_seconds": 1.0,
+        "cpu_seconds": 11.0,
+        "peak_rss_bytes": 1024,
+        "output_storage_bytes": storage_bytes
+        - output_copies["execution-receipt.json"].stat().st_size,
+    }
+    execution_receipt = {
+        "status": "completed",
+        "state_count": 1,
+        "legal_action_margin_count": 1,
+        "elapsed_seconds": 1.0,
+        "cpu_seconds": 11.0,
+        "peak_rss_bytes": 1024,
+        "output_storage_bytes": storage_bytes,
+    }
+    row = {"native_peak_rss_bytes": 512, "combined_peak_rss_bytes": 1024}
+    with pytest.raises(ValueError, match="resource_acceptance_limit_failed"):
+        _validate_primary_resource_receipts(
+            attempt_dir=attempt,
+            registration={
+                "resource_budgets": {
+                    "minimum_free_disk_bytes": 1,
+                    "wall_time_limit_seconds": 10,
+                    "cpu_time_limit_seconds": 10,
+                    "process_rss_limit_bytes": 4096,
+                    "output_and_temporary_storage_limit_bytes": 4096,
+                }
+            },
+            result_summary=result_summary,
+            execution_receipt=execution_receipt,
+            primary=[row],
+            rebuilt=[row],
+            output_copies=output_copies,
+        )
 
 
 def test_lifecycle_freeze_execute_verify_roundtrip_is_synthetic(tmp_path: Path) -> None:

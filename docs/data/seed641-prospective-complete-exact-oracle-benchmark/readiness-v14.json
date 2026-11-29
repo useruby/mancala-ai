@@ -1,6 +1,6 @@
 {
   "experiment_id": "seed641-prospective-complete-exact-oracle-benchmark",
-  "free_disk_bytes": 566821994496,
+  "free_disk_bytes": 566722437120,
   "native_process_started": false,
   "production_oracle_queries": 0,
   "runtime_identity": {
