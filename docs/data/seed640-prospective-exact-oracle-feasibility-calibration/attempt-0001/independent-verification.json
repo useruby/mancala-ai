@@ -1,0 +1,55 @@
+{
+  "attempt_id": "attempt-0001",
+  "deterministic_results_and_optimal_ties_verified": true,
+  "experiment_id": "seed640-prospective-exact-oracle-feasibility-calibration",
+  "full_512_state_projection_within_24_hours": true,
+  "full_population_legal_action_pairs": 2003,
+  "independent_rebuild": {
+    "binary_sha256": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+    "command": [
+      "/usr/bin/g++",
+      "-std=c++17",
+      "-O3",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "/home/alex/Mancala/ai/.worktrees/seed640-prospective-exact-oracle-feasibility-calibration/native/kalah_v1_tablebase/kalah_v1_tablebase.cc",
+      "-o",
+      "/home/alex/Mancala/ai/.worktrees/seed640-prospective-exact-oracle-feasibility-calibration/.experiment/runtime/attempts/attempt-0001/verification-rebuild/kalah_v1_tablebase"
+    ]
+  },
+  "independent_rebuild_sha256": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+  "legal_action_margin_maps_verified": 20,
+  "lifecycle_terminal_resource_measurements": {
+    "elapsed_seconds": 12.0346067128703,
+    "max_rss_bytes_interpreted": 1423216640.0,
+    "max_rss_platform_units": 1389860.0,
+    "system_cpu_seconds": 2.077178,
+    "user_cpu_seconds": 9.053221
+  },
+  "lifecycle_verification": {
+    "attempt_id": "attempt-0001",
+    "experiment_id": "seed640-prospective-exact-oracle-feasibility-calibration",
+    "input_artifact_mismatches": [],
+    "input_artifacts_verified": true,
+    "integrity_verified": true,
+    "manifest_sha256": "07b76e6c3c025ab1fba14bf4191f180355f9b279df47f40063866a4a7f300ec4",
+    "outputs_verified": 5,
+    "status": "completed",
+    "verified": true
+  },
+  "no_state_outside_registered_calibration_cohort_queried": true,
+  "peak_rss_within_registered_limit": true,
+  "reconstructed_amortized_per_action_mean_ms": 0.014218801322082678,
+  "reconstructed_cpu_seconds": 10.297566,
+  "reconstructed_measured_peak_rss_bytes": 2194690048.0,
+  "reconstructed_projected_full_runtime_seconds": 4.8986302386038005,
+  "reconstructed_root_query_mean_ms": 0.03874814137816429,
+  "reconstructed_root_query_median_ms": 0.013853423297405243,
+  "reconstructed_root_query_p95_ms": 0.13232603669166565,
+  "schema": "seed640-independent-verification-v1",
+  "selection_reconstructed_from_seed636_archive": true,
+  "source_commit": "a97eb478f7ff903b9dfb66ad3e0452084ad6a5e8",
+  "states_verified": 20,
+  "status": "passed"
+}
