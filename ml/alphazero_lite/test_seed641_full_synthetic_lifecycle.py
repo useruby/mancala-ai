@@ -468,6 +468,16 @@ def test_seed641_domain_freeze_owner_auth_lifecycle_and_physical_verifier(
         lambda _path: {"selection": {"states": [source_row]}},
     )
     verification_path = tmp_path / "independent-verification.json"
+    frozen_manifest = json.loads((attempt_dir / "manifest.json").read_bytes())
+    monkeypatch.setattr(
+        verifier,
+        "_verification_source_identity",
+        lambda _root: {
+            "commit": frozen_manifest["source_commit"],
+            "tree": frozen_manifest["execution_source_identity"],
+            "clean": True,
+        },
+    )
     verifier.verify(
         attempt_dir,
         output_path=verification_path,

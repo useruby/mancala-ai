@@ -18,6 +18,20 @@ EXPECTED_REGISTRATION_COMMIT = "e96e4d75559bfcd3776a3ddd5e8c518a1f815704"
 EXPECTED_MANIFEST_SHA256 = (
     "d283313f576788ef3a66645025f39f62809c62cdd4747ffe2eb1e91e226fb70d"
 )
+REQUIRED_ATTEMPT_ARTIFACTS = frozenset(
+    {
+        "authorization.json",
+        "completed.json",
+        "execution-receipt.json",
+        "independent-build/build-receipt.json",
+        "independent-build/kalah_v1_tablebase",
+        "manifest.json",
+        "primary-results.jsonl",
+        "rebuilt-results.jsonl",
+        "results.json",
+        "started.json",
+    }
+)
 
 
 def _git(root: Path, *args: str) -> str:
@@ -85,7 +99,7 @@ def authorize_verification_recovery(
     if (
         authorization.get("schema") != "seed641-verification-only-recovery-v1"
         or authorization.get("recovery_id") != "attempt-0001-physical-copy-verifier"
-        or authorization.get("authorized_attempt_id") != "attempt-0001"
+        or authorization.get("attempt_id") != "attempt-0001"
         or authorization.get("mode") != "verification_only"
         or authorization.get("execution_authorized") is not False
         or authorization.get("attempt_0002_authorized") is not False
@@ -94,6 +108,18 @@ def authorize_verification_recovery(
         or authorization.get("attempt_manifest_sha256") != EXPECTED_MANIFEST_SHA256
     ):
         raise PermissionError("seed641_recovery_scope_invalid")
+    artifact_hashes = authorization.get("attempt_artifact_sha256")
+    if (
+        not isinstance(artifact_hashes, dict)
+        or set(artifact_hashes) != REQUIRED_ATTEMPT_ARTIFACTS
+        or any(
+            not isinstance(digest, str)
+            or len(digest) != 64
+            or any(char not in "0123456789abcdef" for char in digest)
+            for digest in artifact_hashes.values()
+        )
+    ):
+        raise PermissionError("seed641_recovery_artifact_hash_inventory_invalid")
 
     manifest_path = attempt_dir / "manifest.json"
     manifest = json.loads(manifest_path.read_bytes())
@@ -108,7 +134,7 @@ def authorize_verification_recovery(
     ):
         raise PermissionError("seed641_recovery_frozen_attempt_binding_invalid")
 
-    for relative, expected in authorization["attempt_artifact_sha256"].items():
+    for relative, expected in artifact_hashes.items():
         artifact = attempt_dir / relative
         if (
             artifact.is_symlink()
@@ -189,6 +215,7 @@ def authorize_verification_recovery(
             AUTHORIZATION_PATH.as_posix() not in filenames
             or "ml/alphazero_lite/verify_seed641_exact_oracle_benchmark.py"
             not in filenames
+            or "ml/alphazero_lite/seed641_verification_recovery.py" not in filenames
         ):
             continue
         approved.append(

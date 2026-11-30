@@ -60,6 +60,35 @@ def _artifact_hash(path: Path) -> str:
     return artifact_sha256(path)
 
 
+def _verification_source_identity(repository: Path) -> dict[str, Any]:
+    commit = subprocess.run(
+        ["git", "-C", str(repository), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    tree = subprocess.run(
+        ["git", "-C", str(repository), "rev-parse", "HEAD^{tree}"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    dirty = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repository),
+            "status",
+            "--porcelain",
+            "--untracked-files=all",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return {"commit": commit, "tree": tree, "clean": not dirty}
+
+
 def _build_physical_copy(
     *, source_copy: Path, physical_copy_root: Path, output: Path, compiler: str
 ) -> tuple[list[str], str]:
@@ -333,11 +362,37 @@ def verify(
     *,
     output_path: Path,
     physical_copy_root: Path,
-    verification_recovery: dict[str, Any] | None = None,
+    recovery_authorization: Path | None = None,
 ) -> dict[str, Any]:
     total_started = time.monotonic()
     cpu_before = resource.getrusage(resource.RUSAGE_SELF)
     child_cpu_before = resource.getrusage(resource.RUSAGE_CHILDREN)
+    attempt_dir = attempt_dir.resolve(strict=True)
+    manifest = json.loads((attempt_dir / "manifest.json").read_bytes())
+    execution_source_commit = manifest.get("source_commit")
+    verification_root = Path(__file__).resolve().parents[2]
+    verification_source = _verification_source_identity(verification_root)
+    verification_recovery = None
+    if (
+        verification_source["commit"] != execution_source_commit
+        or verification_source["tree"] != manifest.get("execution_source_identity")
+        or not verification_source["clean"]
+    ):
+        if recovery_authorization is None:
+            raise PermissionError(
+                "seed641_verification_recovery_authorization_required"
+            )
+        from ml.alphazero_lite.seed641_verification_recovery import (
+            authorize_verification_recovery,
+        )
+
+        verification_recovery = authorize_verification_recovery(
+            recovery_authorization,
+            attempt_dir,
+            verifier_root=verification_root,
+        )
+    elif recovery_authorization is not None:
+        raise PermissionError("seed641_verification_recovery_not_required")
     resource.setrlimit(
         resource.RLIMIT_AS,
         (MEMORY_LIMIT_BYTES, MEMORY_LIMIT_BYTES),
@@ -656,22 +711,11 @@ def main() -> None:
     signal.signal(signal.SIGALRM, wall_timeout)
     signal.setitimer(signal.ITIMER_REAL, WALL_LIMIT_SECONDS)
     try:
-        recovery = None
-        if args.recovery_authorization is not None:
-            from ml.alphazero_lite.seed641_verification_recovery import (
-                authorize_verification_recovery,
-            )
-
-            recovery = authorize_verification_recovery(
-                args.recovery_authorization,
-                args.attempt_dir,
-                verifier_root=Path(__file__).resolve().parents[2],
-            )
         result = verify(
             args.attempt_dir,
             output_path=args.output,
             physical_copy_root=args.physical_copy_root,
-            verification_recovery=recovery,
+            recovery_authorization=args.recovery_authorization,
         )
         signal.setitimer(signal.ITIMER_REAL, 0)
     except BaseException as error:

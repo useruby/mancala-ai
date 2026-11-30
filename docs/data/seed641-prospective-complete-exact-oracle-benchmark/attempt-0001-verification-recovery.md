@@ -8,11 +8,14 @@ population.
 The original execution worktree remains at frozen source commit
 `e96e4d75559bfcd3776a3ddd5e8c518a1f815704`, with its original registration,
 manifest, completed receipt, output hashes, and verified archive. The corrected
-verifier is maintained in this separate source tree. The verifier reauthenticates
-the frozen execution tree through `validate_attempt`; its recovery entry point
-also requires this correction to be present at its exact owner-merged GitHub PR
-merge commit and verifies the committed recovery authorization object. The
-verification report records both execution and verifier commit/tree identities.
+verifier is maintained in this separate source tree. Recovery authorization is
+mandatory whenever the verifier source commit or tree differs from the frozen
+execution commit/tree, or when the verifier source tree is dirty. The verifier
+reauthenticates the frozen execution tree through `validate_attempt`; its recovery
+entry point also requires this correction to be present at its exact owner-merged
+GitHub PR merge commit and verifies the committed recovery authorization object.
+The verification report records both execution and verifier commit/tree
+identities.
 
 The authorization binds attempt-0001's manifest and output hashes, the existing
 verified archive/sidecar identities, and the preserved failed-verification
