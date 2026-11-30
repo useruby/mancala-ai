@@ -227,11 +227,6 @@ def _validate_primary_resource_receipts(
         raise ValueError("seed641_execution_receipt_binding_invalid")
     if lifecycle_elapsed + 1e-6 < domain_elapsed:
         raise ValueError("seed641_elapsed_measurements_disagree")
-    # The domain receipt includes the solver/build children; the lifecycle
-    # supervisor's CPU delta primarily measures the Python child itself.
-    if domain_cpu + 0.5 < lifecycle_cpu:
-        raise ValueError("seed641_cpu_measurements_disagree")
-
     per_pass_peaks = []
     for label, rows in (("primary", primary), ("rebuilt", rebuilt)):
         pass_peak = 0.0

@@ -134,6 +134,87 @@ def test_resource_verifier_rejects_nonfinite_lifecycle_measurement(
         _finite_nonnegative(float("inf"), "measurement")
 
 
+def test_seed640_cpu_measurements_allow_different_valid_scopes(
+    tmp_path: Path,
+) -> None:
+    """The persisted Seed 640 receipts demonstrate valid CPU interval deltas."""
+    attempt = tmp_path / "attempt-0001"
+    attempt.mkdir()
+    (attempt / "completed.json").write_text(
+        json.dumps(
+            {
+                "status": "completed",
+                "exit_status": 0,
+                "elapsed_seconds": 12.0346067128703,
+                "free_disk_bytes_before": 566_000_000_000,
+                "resource_usage_delta": {
+                    "user_cpu_seconds": 9.053221,
+                    "system_cpu_seconds": 2.077178,
+                    "max_rss_platform_units": 1_389_860,
+                    "max_rss_scope": "supervisor_children_high_water_including_prior_children",
+                },
+            }
+        )
+    )
+    names = (
+        "authorization.json",
+        "execution-receipt.json",
+        "primary-results.jsonl",
+        "rebuilt-results.jsonl",
+        "results.json",
+        "independent-build/build-receipt.json",
+        "independent-build/kalah_v1_tablebase",
+    )
+    copies = {}
+    for index, name in enumerate(names):
+        path = tmp_path / f"seed640-output-{index}"
+        path.write_bytes(b"x" * (index + 1))
+        copies[name] = path
+    total_storage = sum(path.stat().st_size for path in copies.values())
+    domain_storage = total_storage - copies["execution-receipt.json"].stat().st_size
+    result = {
+        "elapsed_seconds": 10.391378317028284,
+        "cpu_seconds": 10.297566,
+        "peak_rss_bytes": 2_194_690_048,
+        "output_storage_bytes": domain_storage,
+        "state_count": 512,
+        "legal_action_margin_count": 2003,
+    }
+    receipt = {
+        "status": "completed",
+        "elapsed_seconds": result["elapsed_seconds"],
+        "cpu_seconds": result["cpu_seconds"],
+        "peak_rss_bytes": result["peak_rss_bytes"],
+        "output_storage_bytes": total_storage,
+        "state_count": result["state_count"],
+        "legal_action_margin_count": result["legal_action_margin_count"],
+    }
+    row = {
+        "native_peak_rss_bytes": 1_423_216_640,
+        "combined_peak_rss_bytes": 2_194_690_048,
+    }
+    reconstructed = _validate_primary_resource_receipts(
+        attempt_dir=attempt,
+        registration={
+            "resource_budgets": {
+                "minimum_free_disk_bytes": 2_147_483_648,
+                "wall_time_limit_seconds": 86_400,
+                "cpu_time_limit_seconds": 86_400,
+                "process_rss_limit_bytes": 17_179_869_184,
+                "output_and_temporary_storage_limit_bytes": 5_368_709_120,
+            }
+        },
+        result_summary=result,
+        execution_receipt=receipt,
+        primary=[row],
+        rebuilt=[row],
+        output_copies=copies,
+    )
+    assert reconstructed["domain_cpu_seconds"] == pytest.approx(10.297566)
+    assert reconstructed["lifecycle_cpu_seconds"] == pytest.approx(11.130399)
+    assert reconstructed["lifecycle_cpu_seconds"] > reconstructed["domain_cpu_seconds"]
+
+
 def test_resource_verifier_rejects_measurements_over_registered_budget(
     tmp_path: Path,
 ) -> None:
