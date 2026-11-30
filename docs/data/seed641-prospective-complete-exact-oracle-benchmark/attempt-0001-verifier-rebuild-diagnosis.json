@@ -1,0 +1,64 @@
+{
+  "schema": "seed641-verifier-rebuild-basename-diagnosis-v1",
+  "scope": "compile_only_no_executable_launch_no_tablebase_query",
+  "conclusion": "The failed verifier executable differs because its physical source was renamed to native-source.cc. GCC records the source basename in the ELF STT_FILE symbol. Keeping the authenticated source at native/kalah_v1_tablebase/kalah_v1_tablebase.cc reproduces the registered binary hash.",
+  "source": {
+    "sha256": "15547ffccaecf940c02fd9e74fc2f52db15dca9718cadbe455e08ea1f4e20956",
+    "relative_path": "native/kalah_v1_tablebase/kalah_v1_tablebase.cc"
+  },
+  "preserved_prior_verification_failure": {
+    "path": "/home/alex/Mancala/ai/.tmp/verification-failure.json",
+    "sha256": "dda9640fb21741b8608e36097dcc7ebac9f12ee5d70e5d042b159aa5ea731207"
+  },
+  "binaries": [
+    {
+      "role": "historical_registered_executable",
+      "path": "/home/alex/Mancala/ai/.tmp/kalah_v1_tablebase_build/kalah_v1_tablebase",
+      "sha256": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+      "readelf_stt_file": "kalah_v1_tablebase.cc"
+    },
+    {
+      "role": "successful_seed641_execution_rebuild",
+      "path": "/home/alex/Mancala/ai/.worktrees/seed641-prospective-complete-exact-oracle-benchmark/.experiment/runtime/attempts/attempt-0001/independent-build/kalah_v1_tablebase",
+      "sha256": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+      "readelf_stt_file": "kalah_v1_tablebase.cc"
+    },
+    {
+      "role": "failed_physical_copy_verifier_rebuild",
+      "path": "/home/alex/Mancala/ai/.tmp/seed641-attempt-0001-physical-copy/independently-rebuilt-kalah-v1-tablebase",
+      "sha256": "cb87c1496693e590962a15e8ef0e580aa760f00f9d28c4cb91bdbd17cb0b8137",
+      "readelf_stt_file": "native-source.cc"
+    },
+    {
+      "role": "fresh_basename_preserving_physical_copy_build",
+      "path": "/home/alex/Mancala/ai/.tmp/seed641-basename-correction/kalah_v1_tablebase.basename-preserved",
+      "sha256": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+      "readelf_stt_file": "kalah_v1_tablebase.cc"
+    }
+  ],
+  "diagnostic_commands": [
+    "sha256sum <historical> <successful-attempt-rebuild> <failed-verifier-rebuild> <basename-preserving-copy-build>",
+    "readelf -Ws <binary> | rg ' FILE '",
+    "objdump -h <binary>",
+    "objdump -d --no-show-raw-insn <binary>; remove objdump's four-line path/header preamble and SHA-256 the remaining disassembly"
+  ],
+  "objdump_comparison": {
+    "all_four_section_layout_sha256": "af9e7a7f83787937ba092b9aec938f59dbc34303e4e644854d85a98c327fada0",
+    "all_four_normalized_disassembly_sha256": "76b56ee56a80e88c609e8ef9c2b2c52a0fc8119b4becf510daab21062d3b296d"
+  },
+  "registered_rebuild_recipe": [
+    "g++",
+    "-std=c++17",
+    "-O3",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "native/kalah_v1_tablebase/kalah_v1_tablebase.cc",
+    "-o",
+    "<fresh-output>"
+  ],
+  "corrected_physical_copy_layout": "<copy-root>/native/kalah_v1_tablebase/kalah_v1_tablebase.cc",
+  "executable_launched": false,
+  "tablebase_opened": false,
+  "oracle_queries": 0
+}

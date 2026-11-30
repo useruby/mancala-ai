@@ -18,6 +18,10 @@ from ml.alphazero_lite.seed641_exact_oracle_benchmark import (
 )
 from ml.alphazero_lite import seed641_exact_oracle_benchmark as benchmark
 from ml.alphazero_lite.verify_seed641_exact_oracle_benchmark import (
+    EXPECTED_BINARY_SHA256,
+    EXPECTED_SOURCE_SHA256,
+    NATIVE_SOURCE_RELATIVE_PATH,
+    _build_physical_copy,
     _finite_nonnegative,
     _validate_primary_resource_receipts,
     _validate_row,
@@ -74,6 +78,38 @@ def test_independent_row_verifier_rejects_wrong_regret_and_wdl() -> None:
     row["action_wdl"] = {"0": "draw"}
     with pytest.raises(ValueError, match="regret_wdl_or_tie"):
         _validate_row(row, source, 0)
+
+
+def test_physical_copy_compile_preserves_gcc_source_basename(tmp_path: Path) -> None:
+    """A real GCC rebuild from the physical copy preserves the registered ELF hash."""
+    repository = Path(__file__).resolve().parents[2]
+    source = repository / NATIVE_SOURCE_RELATIVE_PATH
+    source_copy = tmp_path / "authenticated-source-copy.cc"
+    source_copy.write_bytes(source.read_bytes())
+    physical_copy_root = tmp_path / "physical-copy"
+    physical_copy_root.mkdir()
+    output = tmp_path / "rebuilt-native"
+
+    command, source_sha256 = _build_physical_copy(
+        source_copy=source_copy,
+        physical_copy_root=physical_copy_root,
+        output=output,
+        compiler="/usr/bin/g++",
+    )
+
+    preserved_source = physical_copy_root / NATIVE_SOURCE_RELATIVE_PATH
+    assert source_sha256 == EXPECTED_SOURCE_SHA256
+    assert preserved_source.is_file()
+    assert preserved_source.name == "kalah_v1_tablebase.cc"
+    assert command[6] == "native/kalah_v1_tablebase/kalah_v1_tablebase.cc"
+    assert hashlib.sha256(output.read_bytes()).hexdigest() == EXPECTED_BINARY_SHA256
+    symbol_table = subprocess.run(
+        ["readelf", "-Ws", str(output)],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    assert "FILE    LOCAL  DEFAULT  ABS kalah_v1_tablebase.cc" in symbol_table
 
 
 def test_resource_verifier_rejects_nonfinite_lifecycle_measurement(

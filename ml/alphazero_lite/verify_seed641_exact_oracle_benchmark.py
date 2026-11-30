@@ -31,6 +31,7 @@ EXPECTED_BINARY_SHA256 = (
 EXPECTED_SOURCE_SHA256 = (
     "15547ffccaecf940c02fd9e74fc2f52db15dca9718cadbe455e08ea1f4e20956"
 )
+NATIVE_SOURCE_RELATIVE_PATH = Path("native/kalah_v1_tablebase/kalah_v1_tablebase.cc")
 MEMORY_LIMIT_BYTES = 17_179_869_184
 WALL_LIMIT_SECONDS = 86_400
 CPU_LIMIT_SECONDS = 86_400
@@ -57,6 +58,66 @@ def _tree_bytes(path: Path) -> int:
 
 def _artifact_hash(path: Path) -> str:
     return artifact_sha256(path)
+
+
+def _verification_source_identity(repository: Path) -> dict[str, Any]:
+    commit = subprocess.run(
+        ["git", "-C", str(repository), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    tree = subprocess.run(
+        ["git", "-C", str(repository), "rev-parse", "HEAD^{tree}"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    dirty = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repository),
+            "status",
+            "--porcelain",
+            "--untracked-files=all",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return {"commit": commit, "tree": tree, "clean": not dirty}
+
+
+def _build_physical_copy(
+    *, source_copy: Path, physical_copy_root: Path, output: Path, compiler: str
+) -> tuple[list[str], str]:
+    """Build authenticated copied source under its original relative filename."""
+    if source_copy.is_symlink() or not source_copy.is_file():
+        raise ValueError("seed641_physical_source_copy_invalid")
+    source_sha256 = _sha(source_copy.read_bytes())
+    if source_sha256 != EXPECTED_SOURCE_SHA256:
+        raise ValueError("seed641_verifier_source_identity_mismatch")
+
+    build_source = physical_copy_root / NATIVE_SOURCE_RELATIVE_PATH
+    build_source.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source_copy, build_source)
+    if build_source.is_symlink() or _sha(build_source.read_bytes()) != source_sha256:
+        raise ValueError("seed641_physical_build_source_copy_mismatch")
+
+    command = [
+        compiler,
+        "-std=c++17",
+        "-O3",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        NATIVE_SOURCE_RELATIVE_PATH.as_posix(),
+        "-o",
+        str(output),
+    ]
+    subprocess.run(command, cwd=physical_copy_root, check=True, capture_output=True)
+    return command, source_sha256
 
 
 def _copy_inputs(registration: dict[str, Any], copy_root: Path) -> dict[str, Path]:
@@ -301,10 +362,37 @@ def verify(
     *,
     output_path: Path,
     physical_copy_root: Path,
+    recovery_authorization: Path | None = None,
 ) -> dict[str, Any]:
     total_started = time.monotonic()
     cpu_before = resource.getrusage(resource.RUSAGE_SELF)
     child_cpu_before = resource.getrusage(resource.RUSAGE_CHILDREN)
+    attempt_dir = attempt_dir.resolve(strict=True)
+    manifest = json.loads((attempt_dir / "manifest.json").read_bytes())
+    execution_source_commit = manifest.get("source_commit")
+    verification_root = Path(__file__).resolve().parents[2]
+    verification_source = _verification_source_identity(verification_root)
+    verification_recovery = None
+    if (
+        verification_source["commit"] != execution_source_commit
+        or verification_source["tree"] != manifest.get("execution_source_identity")
+        or not verification_source["clean"]
+    ):
+        if recovery_authorization is None:
+            raise PermissionError(
+                "seed641_verification_recovery_authorization_required"
+            )
+        from ml.alphazero_lite.seed641_verification_recovery import (
+            authorize_verification_recovery,
+        )
+
+        verification_recovery = authorize_verification_recovery(
+            recovery_authorization,
+            attempt_dir,
+            verifier_root=verification_root,
+        )
+    elif recovery_authorization is not None:
+        raise PermissionError("seed641_verification_recovery_not_required")
     resource.setrlimit(
         resource.RLIMIT_AS,
         (MEMORY_LIMIT_BYTES, MEMORY_LIMIT_BYTES),
@@ -480,26 +568,14 @@ def verify(
     )
 
     # Rebuild from the copied registered C++ source, then query every state.
-    source_copy = physical_copy_root / "native-source.cc"
-    source_copy.write_bytes(_find(physical, "/kalah_v1_tablebase.cc").read_bytes())
-    if _sha(source_copy.read_bytes()) != EXPECTED_SOURCE_SHA256:
-        raise ValueError("seed641_verifier_source_identity_mismatch")
+    source_copy = _find(physical, "/kalah_v1_tablebase.cc")
     rebuilt_binary = physical_copy_root / "independently-rebuilt-kalah-v1-tablebase"
     compiler = registration["runtime_identity"]["compiler_path"]
-    subprocess.run(
-        [
-            compiler,
-            "-std=c++17",
-            "-O3",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-            str(source_copy),
-            "-o",
-            str(rebuilt_binary),
-        ],
-        check=True,
-        capture_output=True,
+    independent_build_command, independent_source_sha256 = _build_physical_copy(
+        source_copy=source_copy,
+        physical_copy_root=physical_copy_root,
+        output=rebuilt_binary,
+        compiler=compiler,
     )
     if _sha(rebuilt_binary.read_bytes()) != EXPECTED_BINARY_SHA256:
         raise ValueError("seed641_verifier_independent_binary_identity_mismatch")
@@ -600,17 +676,8 @@ def verify(
         "stone_bin_counts": quotas,
         "seed640_overlap_roots_verified": overlap_count,
         "independent_rebuild_sha256": _sha(rebuilt_binary.read_bytes()),
-        "independent_build_command": [
-            compiler,
-            "-std=c++17",
-            "-O3",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-            str(source_copy),
-            "-o",
-            str(rebuilt_binary),
-        ],
+        "independent_source_sha256": independent_source_sha256,
+        "independent_build_command": independent_build_command,
         "independent_queries": len(source_rows),
         "independent_verifier_elapsed_seconds": elapsed,
         "independent_verifier_cpu_seconds": cpu_seconds,
@@ -621,6 +688,8 @@ def verify(
         "regrets_wdl_legality_identity_and_ties_reconstructed": True,
         "all_margins_reproduced": True,
     }
+    if verification_recovery is not None:
+        result["verification_only_recovery"] = verification_recovery
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("xb") as stream:
         stream.write((json.dumps(result, indent=2, sort_keys=True) + "\n").encode())
@@ -633,6 +702,7 @@ def main() -> None:
     parser.add_argument("--attempt-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--physical-copy-root", type=Path, required=True)
+    parser.add_argument("--recovery-authorization", type=Path)
     args = parser.parse_args()
 
     def wall_timeout(_signum: int, _frame: Any) -> None:
@@ -645,6 +715,7 @@ def main() -> None:
             args.attempt_dir,
             output_path=args.output,
             physical_copy_root=args.physical_copy_root,
+            recovery_authorization=args.recovery_authorization,
         )
         signal.setitimer(signal.ITIMER_REAL, 0)
     except BaseException as error:
