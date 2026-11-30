@@ -4,13 +4,18 @@ from __future__ import annotations
 
 import random
 from collections import defaultdict
+from contextlib import contextmanager
 import math
 import hashlib
 import json
+import resource
+import shutil
+import signal
 import subprocess
 import tarfile
+import time
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Iterator
 
 METRICS = (
     "raw_prior_top_action_exact_optimality_rate",
@@ -27,6 +32,11 @@ HIGH_TV_SIZE = 64
 STONE_BINS = (17, 18, 19, 20, 21)
 EXPECTED_DISAGREEMENTS = 23
 EXPERIMENT_ID = "seed642-prospective-raw-policy-exact-quality-diagnostic"
+WALL_LIMIT_SECONDS = 3600
+CPU_LIMIT_SECONDS = 3600
+ADDRESS_SPACE_LIMIT_BYTES = 4_294_967_296
+OUTPUT_STORAGE_LIMIT_BYTES = 1_073_741_824
+MIN_FREE_DISK_BYTES = 2_147_483_648
 
 
 def canonical_json(value: Any) -> bytes:
@@ -45,6 +55,82 @@ def registered_input_path(registration: dict[str, Any], suffix: str) -> Path:
     if len(matches) != 1:
         raise ValueError(f"seed642_registered_input_path_not_unique:{suffix}")
     return matches[0]
+
+
+def _limited_soft(current: int, hard: int, limit: int) -> int:
+    values = [limit]
+    if current != resource.RLIM_INFINITY and current >= 0:
+        values.append(current)
+    if hard != resource.RLIM_INFINITY and hard >= 0:
+        values.append(hard)
+    return min(values)
+
+
+@contextmanager
+def _execution_resource_limits() -> Iterator[None]:
+    """Apply the registered CPU/address-space/wall limits for one worker process."""
+    old_as = resource.getrlimit(resource.RLIMIT_AS)
+    old_cpu = resource.getrlimit(resource.RLIMIT_CPU)
+    old_timer = signal.getitimer(signal.ITIMER_REAL)
+    old_handler = signal.getsignal(signal.SIGALRM)
+
+    def alarm(_signum: int, _frame: Any) -> None:
+        raise TimeoutError("seed642_execution_wall_time_limit_exceeded")
+
+    resource.setrlimit(
+        resource.RLIMIT_AS,
+        (_limited_soft(old_as[0], old_as[1], ADDRESS_SPACE_LIMIT_BYTES), old_as[1]),
+    )
+    resource.setrlimit(
+        resource.RLIMIT_CPU,
+        (_limited_soft(old_cpu[0], old_cpu[1], CPU_LIMIT_SECONDS), old_cpu[1]),
+    )
+    signal.signal(signal.SIGALRM, alarm)
+    signal.setitimer(signal.ITIMER_REAL, WALL_LIMIT_SECONDS)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, *old_timer)
+        signal.signal(signal.SIGALRM, old_handler)
+        resource.setrlimit(resource.RLIMIT_AS, old_as)
+        resource.setrlimit(resource.RLIMIT_CPU, old_cpu)
+
+
+def _process_peak_rss_bytes() -> int:
+    """Read Linux VmHWM in bytes rather than relying on platform-specific ru_maxrss units."""
+    for line in Path("/proc/self/status").read_text().splitlines():
+        if line.startswith("VmHWM:"):
+            return int(line.split()[1]) * 1024
+    raise RuntimeError("seed642_process_peak_rss_missing")
+
+
+def _cpu_seconds(start: tuple[Any, Any]) -> float:
+    self_before, children_before = start
+    self_after = resource.getrusage(resource.RUSAGE_SELF)
+    children_after = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return (
+        self_after.ru_utime
+        + self_after.ru_stime
+        - self_before.ru_utime
+        - self_before.ru_stime
+        + children_after.ru_utime
+        + children_after.ru_stime
+        - children_before.ru_utime
+        - children_before.ru_stime
+    )
+
+
+def _archive_directory_digest(members: dict[str, bytes], prefix: str) -> str:
+    digest = hashlib.sha256()
+    marker = prefix.rstrip("/") + "/"
+    selected = sorted(path for path in members if path.startswith(marker))
+    if not selected:
+        raise ValueError(f"seed642_archive_directory_empty:{prefix}")
+    for path in selected:
+        relative = path[len(marker) :].encode()
+        member_sha = hashlib.sha256(members[path]).hexdigest().encode()
+        digest.update(relative + b"\0" + member_sha + b"\n")
+    return digest.hexdigest()
 
 
 def state_metrics(policy: dict[int, float], labels: dict[str, Any]) -> dict[str, Any]:
@@ -406,6 +492,18 @@ def authenticate_archive(
         or attempt_receipt.get("integrity_verified") is not True
     ):
         raise ValueError("seed642_sidecar_archive_binding_mismatch")
+    if expected_attempt_id == "attempt-0001-verification-recovery":
+        if (
+            attempt_receipt.get("verification_only") is not True
+            or attempt_receipt.get("execution_authorized") is not False
+        ):
+            raise ValueError("seed642_recovery_archive_scope_invalid")
+    elif (
+        attempt_receipt.get("status") != "completed"
+        or attempt_receipt.get("input_artifacts_verified") is not True
+        or attempt_receipt.get("input_artifact_mismatches") != []
+    ):
+        raise ValueError("seed642_success_archive_terminal_receipt_invalid")
     if sidecar.get("archive_size_bytes") != archive_path.stat().st_size:
         raise ValueError("seed642_archive_size_mismatch")
     member_specs = sidecar.get("files")
@@ -515,8 +613,14 @@ def authenticate_registered_inputs(
                 for index in range(512)
             }
             | {
+                "seed639-output/preflight-receipt.json",
+                "seed639-output/runtime.json",
                 "seed639-output/diagnostic-subset.json",
                 "seed639-output/authentication.json",
+                "seed639-output/summary.json",
+                "seed639-output/subset-relationship.json",
+                "seed639-output/results.json",
+                "completed.json",
             },
         ),
         (
@@ -529,7 +633,14 @@ def authenticate_registered_inputs(
             ),
             "seed641-prospective-complete-exact-oracle-benchmark",
             "attempt-0001",
-            {"primary-results.jsonl", "authorization.json", "results.json"},
+            {
+                "primary-results.jsonl",
+                "authorization.json",
+                "manifest.json",
+                "completed.json",
+                "execution-receipt.json",
+                "results.json",
+            },
         ),
         (
             "seed641_recovery",
@@ -622,36 +733,23 @@ def authenticate_accepted_receipts(
             "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001.archive-manifest.json"
         ).read_bytes()
     )
-    from ml.alphazero_lite.seed639_authorization import (
-        validate_attempt as validate_seed639_attempt,
-    )
-    from ml.alphazero_lite.seed641_verification_recovery import (
-        authorize_verification_recovery,
-    )
-
-    seed639_lifecycle = validate_seed639_attempt(
-        Path(
-            "/home/alex/Mancala/ai/.worktrees/seed639-prospective-policy-prior-classification/.experiment/runtime/attempts/attempt-0002"
-        ),
-        purpose="verify",
-    )
-    seed641_recovery_authorization = authorize_verification_recovery(
-        Path(
-            "/home/alex/Mancala/ai/.worktrees/seed641-verifier-rebuild-correction/docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001-verification-recovery-authorization.json"
-        ),
-        Path(
-            "/home/alex/Mancala/ai/.worktrees/seed641-prospective-complete-exact-oracle-benchmark/.experiment/runtime/attempts/attempt-0001"
-        ),
-        verifier_root=Path(
-            "/home/alex/Mancala/ai/.worktrees/seed641-verifier-rebuild-correction"
-        ),
-    )
     seed641_recovery_sidecar = json.loads(
         Path(
             "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001-verification-recovery.archive-manifest.json"
         ).read_bytes()
     )
     from ml.alphazero_lite.experiment_lifecycle import artifact_sha256
+
+    seed639_completed = json.loads((seed639_dir / "completed.json").read_bytes())
+    seed641_manifest = json.loads(archive_members["seed641"]["manifest.json"])
+    seed641_completed = json.loads(archive_members["seed641"]["completed.json"])
+    seed641_execution_receipt = json.loads(
+        archive_members["seed641"]["execution-receipt.json"]
+    )
+    seed639_output_hashes = seed639_completed.get("output_sha256", {})
+    seed639_member_bytes = archive_members["seed639"]
+    seed641_output_hashes = seed641_completed.get("output_sha256", {})
+    seed641_member_bytes = archive_members["seed641"]
 
     if (
         seed636_verification.get("status") != "verified"
@@ -682,12 +780,41 @@ def authenticate_accepted_receipts(
         or seed639_verification.get("subset_verification", {}).get("selected_count")
         != HIGH_TV_SIZE
         or seed639_preflight.get("checks", {}).get("owner_merge_authorized") is not True
+        or seed639_preflight.get("checks", {}).get("registered_inputs_rehashed")
+        is not True
+        or seed639_preflight.get("checks", {}).get("historical_authentication_passed")
+        is not True
+        or seed639_preflight.get("checks", {}).get("archive_reading_verified")
+        is not True
+        or seed639_preflight.get("checks", {}).get("population_validated") is not True
         or seed639_preflight.get("authorization", {}).get("merged_by") != "useruby"
         or seed639_preflight.get("authorization", {}).get("pr_number") != 642
         or seed639_preflight.get("checkpoint_identity")
         != seed639_registration.get("checkpoint_identity")
         or seed639_manifest.get("checkpoint_identity")
         != seed639_registration.get("checkpoint_identity")
+        or seed639_completed.get("status") != "completed"
+        or seed639_completed.get("exit_status") != 0
+        or seed639_completed.get("manifest_sha256")
+        != hashlib.sha256((seed639_dir / "manifest.json").read_bytes()).hexdigest()
+        or seed639_output_hashes.get("seed639-output/state-records")
+        != _archive_directory_digest(
+            seed639_member_bytes, "seed639-output/state-records"
+        )
+        or any(
+            seed639_output_hashes.get(name) != hashlib.sha256(content).hexdigest()
+            for name, content in seed639_member_bytes.items()
+            if name
+            in {
+                "seed639-output/preflight-receipt.json",
+                "seed639-output/runtime.json",
+                "seed639-output/diagnostic-subset.json",
+                "seed639-output/authentication.json",
+                "seed639-output/summary.json",
+                "seed639-output/subset-relationship.json",
+                "seed639-output/results.json",
+            }
+        )
     ):
         raise ValueError("seed642_seed639_acceptance_receipt_invalid")
     model_ids = seed639_registration.get("checkpoint_identity", {})
@@ -737,6 +864,16 @@ def authenticate_accepted_receipts(
         or seed641_verification.get("states_verified") != POPULATION_SIZE
         or seed641_verification.get("legal_action_margins_verified") != 2003
         or seed641_recovery.get("execution_authorized") is not False
+        or seed641_recovery.get("mode") != "verification_only"
+        or seed641_recovery.get("attempt_0002_authorized") is not False
+        or seed641_recovery_sidecar.get("attempt_verification", {}).get(
+            "execution_authorized"
+        )
+        is not False
+        or seed641_recovery_sidecar.get("attempt_verification", {}).get(
+            "verification_only"
+        )
+        is not True
         or seed641_recovery.get("owner_merged_corrective_pr", {}).get("merged_by")
         != "useruby"
         or seed641_recovery.get("owner_merged_corrective_pr", {}).get("pull_number")
@@ -757,6 +894,29 @@ def authenticate_accepted_receipts(
         or seed641_results.get("state_count") != POPULATION_SIZE
         or seed641_results.get("legal_action_margin_count") != 2003
         or seed641_results.get("complete_coverage") is not True
+        or seed641_manifest.get("experiment_id")
+        != "seed641-prospective-complete-exact-oracle-benchmark"
+        or seed641_manifest.get("attempt_id") != "attempt-0001"
+        or seed641_completed.get("status") != "completed"
+        or seed641_completed.get("exit_status") != 0
+        or seed641_completed.get("manifest_sha256")
+        != seed641_original_sidecar.get("attempt_verification", {}).get(
+            "manifest_sha256"
+        )
+        or seed641_execution_receipt.get("status") != "completed"
+        or seed641_execution_receipt.get("state_count") != POPULATION_SIZE
+        or seed641_execution_receipt.get("legal_action_margin_count") != 2003
+        or any(
+            seed641_output_hashes.get(name) != hashlib.sha256(content).hexdigest()
+            for name, content in seed641_member_bytes.items()
+            if name
+            in {
+                "primary-results.jsonl",
+                "authorization.json",
+                "execution-receipt.json",
+                "results.json",
+            }
+        )
     ):
         raise ValueError("seed642_seed641_execution_receipt_invalid")
     if (
@@ -791,7 +951,7 @@ def authenticate_accepted_receipts(
             "verified_states": POPULATION_SIZE,
             "model_identity": model_ids,
             "registration_pr": seed639_preflight["authorization"],
-            "lifecycle_authorization": seed639_lifecycle[1]["authorization"],
+            "completion_receipt": seed639_completed,
         },
         "seed641": {
             "verification_status": seed641_verification["status"],
@@ -799,7 +959,7 @@ def authenticate_accepted_receipts(
             "verified_action_margins": 2003,
             "execution_pr": seed641_authorization["registration_pr_authorization"],
             "verification_recovery_pr": seed641_recovery["owner_merged_corrective_pr"],
-            "verification_recovery_authorization": seed641_recovery_authorization,
+            "verification_recovery_receipt": seed641_recovery,
         },
     }
 
@@ -896,62 +1056,141 @@ def execute_attempt(attempt_dir: Path) -> dict[str, Any]:
     """Authenticate the approved freeze, then analyze existing immutable records."""
     from ml.alphazero_lite.seed642_authorization import validate_attempt
 
-    binding = validate_attempt(attempt_dir, purpose="execute")
-    registration = binding["registration"]
-    archives = authenticate_registered_inputs(registration)
-    accepted_receipts = authenticate_accepted_receipts(registration, archives)
-    population, policy_records, exact_records, subset_artifact = (
-        load_authenticated_records(registration, archives)
+    attempt_dir = attempt_dir.resolve(strict=True)
+    frozen_manifest = json.loads((attempt_dir / "manifest.json").read_bytes())
+    resource_budget = frozen_manifest.get("resource_budget", {})
+    additional_limits = resource_budget.get("additional_limits", {})
+    if (
+        resource_budget.get("wall_time_limit_seconds") != WALL_LIMIT_SECONDS
+        or resource_budget.get("minimum_free_disk_bytes") != MIN_FREE_DISK_BYTES
+        or additional_limits.get("cpu_time_seconds") != CPU_LIMIT_SECONDS
+        or additional_limits.get("address_space_bytes") != ADDRESS_SPACE_LIMIT_BYTES
+        or additional_limits.get("output_storage_bytes") != OUTPUT_STORAGE_LIMIT_BYTES
+    ):
+        raise ValueError("seed642_execution_resource_freeze_mismatch")
+    free_disk_before = shutil.disk_usage(attempt_dir).free
+    if free_disk_before < MIN_FREE_DISK_BYTES:
+        raise RuntimeError("seed642_execution_free_disk_below_registered_minimum")
+    execution_started = time.monotonic()
+    cpu_before = (
+        resource.getrusage(resource.RUSAGE_SELF),
+        resource.getrusage(resource.RUSAGE_CHILDREN),
     )
-    joined = join_records(population, policy_records, exact_records)
-    subset_indices = frozen_subset_indices(policy_records, subset_artifact)
-    report = build_report(joined, subset_indices, seed=ANALYSIS_SEED)
-    auth_report = {
-        "schema": "seed642-input-authentication-v1",
-        "status": "passed",
-        "accepted_receipts": accepted_receipts,
-        "archive_member_counts": archives.get(
-            "__verified_member_counts__",
-            {name: len(members) for name, members in archives.items()},
-        ),
-        "policy_state_records": len(policy_records),
-        "exact_state_records": len(exact_records),
-        "population_records": len(population),
-        "joined_state_records": len(joined),
-        "high_tv_subset_count": len(subset_indices),
-        "models": accepted_receipts["seed639"]["model_identity"],
-        "no_new_inference_oracle_queries_or_search": True,
-    }
-    joined_bytes = b"".join(
-        (json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n").encode()
-        for row in joined
-    )
-    report_bytes = (json.dumps(report, indent=2, sort_keys=True) + "\n").encode()
-    receipt = {
-        "schema": "seed642-execution-receipt-v1",
-        "status": "completed",
-        "experiment_id": EXPERIMENT_ID,
-        "attempt_id": attempt_dir.name,
-        "state_count": len(joined),
-        "high_tv_state_count": len(subset_indices),
-        "analysis_seed": ANALYSIS_SEED,
-        "bootstrap_replicates_per_cohort": BOOTSTRAP_REPLICATES,
-        "joined_results_sha256": hashlib.sha256(joined_bytes).hexdigest(),
-        "results_sha256": hashlib.sha256(report_bytes).hexdigest(),
-        "model_inference_performed": False,
-        "oracle_queries_performed": False,
-        "mcts_training_or_games_performed": False,
-    }
-    _write_create_only(
-        attempt_dir / "authentication.json",
-        (json.dumps(auth_report, indent=2, sort_keys=True) + "\n").encode(),
-    )
-    _write_create_only(attempt_dir / "joined-results.jsonl", joined_bytes)
-    _write_create_only(attempt_dir / "results.json", report_bytes)
-    _write_create_only(
-        attempt_dir / "execution-receipt.json",
-        (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode(),
-    )
+    with _execution_resource_limits():
+        binding = validate_attempt(attempt_dir, purpose="execute")
+        registration = binding["registration"]
+        archives = authenticate_registered_inputs(registration)
+        accepted_receipts = authenticate_accepted_receipts(registration, archives)
+        population, policy_records, exact_records, subset_artifact = (
+            load_authenticated_records(registration, archives)
+        )
+        joined = join_records(population, policy_records, exact_records)
+        subset_indices = frozen_subset_indices(policy_records, subset_artifact)
+        report = build_report(joined, subset_indices, seed=ANALYSIS_SEED)
+        auth_report = {
+            "schema": "seed642-input-authentication-v1",
+            "status": "passed",
+            "accepted_receipts": accepted_receipts,
+            "archive_member_counts": archives.get(
+                "__verified_member_counts__",
+                {name: len(members) for name, members in archives.items()},
+            ),
+            "policy_state_records": len(policy_records),
+            "exact_state_records": len(exact_records),
+            "population_records": len(population),
+            "joined_state_records": len(joined),
+            "high_tv_subset_count": len(subset_indices),
+            "models": accepted_receipts["seed639"]["model_identity"],
+            "no_new_inference_oracle_queries_or_search": True,
+        }
+        joined_bytes = b"".join(
+            (json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n").encode()
+            for row in joined
+        )
+        report_bytes = (json.dumps(report, indent=2, sort_keys=True) + "\n").encode()
+        authentication_bytes = (
+            json.dumps(auth_report, indent=2, sort_keys=True) + "\n"
+        ).encode()
+        planned_primary_output_storage = (
+            len(authentication_bytes) + len(joined_bytes) + len(report_bytes)
+        )
+        if planned_primary_output_storage + 65_536 > OUTPUT_STORAGE_LIMIT_BYTES:
+            raise RuntimeError("seed642_primary_output_storage_preflight_exceeded")
+        _write_create_only(attempt_dir / "authentication.json", authentication_bytes)
+        _write_create_only(attempt_dir / "joined-results.jsonl", joined_bytes)
+        _write_create_only(attempt_dir / "results.json", report_bytes)
+        primary_output_storage = sum(
+            (attempt_dir / name).stat().st_size
+            for name in ("authentication.json", "joined-results.jsonl", "results.json")
+        )
+        elapsed = time.monotonic() - execution_started
+        cpu_seconds = _cpu_seconds(cpu_before)
+        peak_rss_bytes = _process_peak_rss_bytes()
+        if (
+            elapsed > WALL_LIMIT_SECONDS
+            or cpu_seconds > CPU_LIMIT_SECONDS
+            or peak_rss_bytes > ADDRESS_SPACE_LIMIT_BYTES
+            or primary_output_storage > OUTPUT_STORAGE_LIMIT_BYTES
+        ):
+            raise RuntimeError(
+                "seed642_primary_execution_resource_limit_exceeded:"
+                f"elapsed={elapsed}:cpu={cpu_seconds}:rss={peak_rss_bytes}:"
+                f"storage={primary_output_storage}"
+            )
+        receipt = {
+            "schema": "seed642-execution-receipt-v1",
+            "status": "completed",
+            "experiment_id": EXPERIMENT_ID,
+            "attempt_id": attempt_dir.name,
+            "state_count": len(joined),
+            "high_tv_state_count": len(subset_indices),
+            "analysis_seed": ANALYSIS_SEED,
+            "bootstrap_replicates_per_cohort": BOOTSTRAP_REPLICATES,
+            "joined_results_sha256": hashlib.sha256(joined_bytes).hexdigest(),
+            "results_sha256": hashlib.sha256(report_bytes).hexdigest(),
+            "domain_resource_usage": {
+                "elapsed_seconds": elapsed,
+                "cpu_seconds": cpu_seconds,
+                "peak_rss_bytes": peak_rss_bytes,
+                "declared_primary_output_storage_bytes": primary_output_storage,
+                "measurement_scope": "worker process plus child CPU; three primary outputs; final receipt serialization excluded",
+                "free_disk_bytes_before": free_disk_before,
+                "wall_time_limit_seconds": WALL_LIMIT_SECONDS,
+                "cpu_time_limit_seconds": CPU_LIMIT_SECONDS,
+                "address_space_limit_bytes": ADDRESS_SPACE_LIMIT_BYTES,
+                "output_storage_limit_bytes": OUTPUT_STORAGE_LIMIT_BYTES,
+            },
+            "model_inference_performed": False,
+            "oracle_queries_performed": False,
+            "mcts_training_or_games_performed": False,
+        }
+        attempt_output_bytes = primary_output_storage
+        for _ in range(8):
+            receipt["declared_output_storage_bytes"] = attempt_output_bytes
+            receipt_bytes = (
+                json.dumps(receipt, indent=2, sort_keys=True) + "\n"
+            ).encode()
+            updated_bytes = primary_output_storage + len(receipt_bytes)
+            if updated_bytes == attempt_output_bytes:
+                break
+            attempt_output_bytes = updated_bytes
+        receipt["declared_output_storage_bytes"] = attempt_output_bytes
+        receipt_bytes = (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode()
+        _write_create_only(attempt_dir / "execution-receipt.json", receipt_bytes)
+        actual_output_bytes = sum(
+            (attempt_dir / name).stat().st_size
+            for name in (
+                "authentication.json",
+                "joined-results.jsonl",
+                "results.json",
+                "execution-receipt.json",
+            )
+        )
+        if (
+            actual_output_bytes != attempt_output_bytes
+            or actual_output_bytes > OUTPUT_STORAGE_LIMIT_BYTES
+        ):
+            raise RuntimeError("seed642_primary_output_storage_measurement_mismatch")
     return receipt
 
 
@@ -960,15 +1199,29 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="action", required=True)
+    subparsers.add_parser("entrypoint-check", help=argparse.SUPPRESS)
     run_parser = subparsers.add_parser("run")
     run_parser.add_argument("--attempt-dir", type=Path, required=True)
     args = parser.parse_args()
-    if args.action == "run":
+    if args.action == "entrypoint-check":
+        required = (
+            "join_records",
+            "paired_report",
+            "disagreement_report",
+            "opening_cluster_bootstrap",
+            "build_report",
+            "execute_attempt",
+        )
+        missing = [name for name in required if not callable(globals().get(name))]
+        if missing:
+            raise RuntimeError(f"seed642_module_entrypoints_unavailable:{missing}")
+        result = {"status": "module_ready", "entrypoints": list(required)}
+    elif args.action == "run":
         print(json.dumps(execute_attempt(args.attempt_dir), indent=2, sort_keys=True))
-
-
-if __name__ == "__main__":
-    main()
+        return
+    else:
+        parser.error("unknown_action")
+    print(json.dumps(result, indent=2, sort_keys=True))
 
 
 def paired_report(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -1153,3 +1406,7 @@ def opening_cluster_bootstrap(
         "interpretation": "descriptive stability intervals, not confidence intervals",
         "S615_minus_B512_fixed_one_fifth_standardized": intervals,
     }
+
+
+if __name__ == "__main__":
+    main()

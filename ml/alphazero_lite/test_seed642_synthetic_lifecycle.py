@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
+import contextlib
 import subprocess
 import sys
 import tarfile
@@ -25,6 +27,28 @@ def _git(root: Path, *args: str) -> str:
     return subprocess.run(
         ["git", "-C", str(root), *args], check=True, capture_output=True, text=True
     ).stdout.strip()
+
+
+def test_python_module_entrypoint_subprocess_loads_all_analysis_functions():
+    repository = Path(__file__).resolve().parents[2]
+    environment = os.environ.copy()
+    environment["PYTHONPATH"] = str(repository)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "ml.alphazero_lite.seed642_raw_policy_exact_quality",
+            "entrypoint-check",
+        ],
+        cwd=repository,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    receipt = json.loads(result.stdout)
+    assert receipt["status"] == "module_ready"
+    assert "build_report" in receipt["entrypoints"]
 
 
 def _synthetic_population() -> tuple[
@@ -170,7 +194,13 @@ def _synthetic_archive(
         "archive_size_bytes": len(compressed),
         "experiment_id": "synthetic-seed642-input",
         "attempt_id": "attempt-0001",
-        "attempt_verification": {"verified": True, "integrity_verified": True},
+        "attempt_verification": {
+            "verified": True,
+            "integrity_verified": True,
+            "status": "completed",
+            "input_artifacts_verified": True,
+            "input_artifact_mismatches": [],
+        },
         "files": [
             {
                 "path": member_name,
@@ -529,6 +559,33 @@ def test_domain_execution_and_independent_verification_on_synthetic_records(
     )
     attempt = tmp_path / "attempt-0001"
     attempt.mkdir()
+    (attempt / "manifest.json").write_text(
+        json.dumps(
+            {
+                "resource_budget": {
+                    "wall_time_limit_seconds": 3600,
+                    "minimum_free_disk_bytes": 2147483648,
+                    "additional_limits": {
+                        "cpu_time_seconds": 3600,
+                        "address_space_bytes": 4294967296,
+                        "output_storage_bytes": 1073741824,
+                    },
+                },
+                "output_paths": [
+                    "authentication.json",
+                    "joined-results.jsonl",
+                    "results.json",
+                    "execution-receipt.json",
+                ],
+            }
+        )
+    )
+    monkeypatch.setattr(analysis, "_execution_resource_limits", contextlib.nullcontext)
+    monkeypatch.setattr(
+        analysis.shutil,
+        "disk_usage",
+        lambda _path: type("DiskUsage", (), {"free": 2_147_483_648})(),
+    )
     monkeypatch.setattr(
         sys,
         "argv",
@@ -539,6 +596,24 @@ def test_domain_execution_and_independent_verification_on_synthetic_records(
     assert result_receipt["status"] == "completed"
     assert result_receipt["state_count"] == 512
     assert result_receipt["model_inference_performed"] is False
+    domain_usage = result_receipt["domain_resource_usage"]
+    (attempt / "completed.json").write_text(
+        json.dumps(
+            {
+                "status": "completed",
+                "exit_status": 0,
+                "elapsed_seconds": domain_usage["elapsed_seconds"] + 0.1,
+                "free_disk_bytes_before": 2_147_483_648,
+                "resource_usage_delta": {
+                    "user_cpu_seconds": domain_usage["cpu_seconds"],
+                    "system_cpu_seconds": 0.0,
+                    "max_rss_platform_units": (domain_usage["peak_rss_bytes"] + 1023)
+                    // 1024,
+                    "max_rss_scope": "supervisor_children_high_water_including_prior_children",
+                },
+            }
+        )
+    )
     report = json.loads((attempt / "results.json").read_bytes())
     assert report["primary"]["top_action_disagreements"]["count"] == 23
     assert (
@@ -588,6 +663,25 @@ def test_domain_execution_and_independent_verification_on_synthetic_records(
     assert verification["status"] == "passed"
     assert verification["population_records_reconstructed"] == 512
     assert verification["high_tv_subset_records"] == 64
+    assert (
+        verification["primary_execution_resource_reconstruction"][
+            "declared_output_storage_bytes"
+        ]
+        == json.loads((attempt / "execution-receipt.json").read_bytes())[
+            "declared_output_storage_bytes"
+        ]
+    )
+    completed = json.loads((attempt / "completed.json").read_bytes())
+    completed["resource_usage_delta"]["max_rss_platform_units"] = (
+        verifier.MEMORY_LIMIT_BYTES // 1024
+    ) + 1
+    (attempt / "completed.json").write_text(json.dumps(completed))
+    with pytest.raises(ValueError, match="resource_limit_failed"):
+        verifier._validate_primary_resources(
+            attempt,
+            registration,
+            json.loads((attempt / "execution-receipt.json").read_bytes()),
+        )
 
 
 def test_independent_comparison_rejects_modified_summary_or_bootstrap():
@@ -603,3 +697,15 @@ def test_verifier_resource_soft_limits_handle_infinity():
     assert verifier._soft_limit(verifier.resource.RLIM_INFINITY, 1024) == 1024
     assert verifier._soft_limit(512, 1024) == 512
     assert verifier._soft_limit(2048, 1024) == 1024
+
+
+def test_primary_resource_limits_are_applied_and_restored():
+    before_as = analysis.resource.getrlimit(analysis.resource.RLIMIT_AS)
+    before_cpu = analysis.resource.getrlimit(analysis.resource.RLIMIT_CPU)
+    with analysis._execution_resource_limits():
+        current_as = analysis.resource.getrlimit(analysis.resource.RLIMIT_AS)
+        current_cpu = analysis.resource.getrlimit(analysis.resource.RLIMIT_CPU)
+        assert current_as[0] <= analysis.ADDRESS_SPACE_LIMIT_BYTES
+        assert current_cpu[0] <= analysis.CPU_LIMIT_SECONDS
+    assert analysis.resource.getrlimit(analysis.resource.RLIMIT_AS) == before_as
+    assert analysis.resource.getrlimit(analysis.resource.RLIMIT_CPU) == before_cpu

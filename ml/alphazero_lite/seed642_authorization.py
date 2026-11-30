@@ -42,6 +42,18 @@ def _validate_registration(registration: dict[str, Any]) -> None:
         != {"17": 103, "18": 103, "19": 102, "20": 102, "21": 102}
         or registration.get("resource_budgets", {}).get("worker_count") != 1
         or registration.get("resource_budgets", {}).get("execution_concurrency") != 1
+        or registration.get("resource_budgets", {}).get("wall_time_limit_seconds")
+        != 3600
+        or registration.get("resource_budgets", {}).get("cpu_time_limit_seconds")
+        != 3600
+        or registration.get("resource_budgets", {}).get("process_rss_limit_bytes")
+        != 4_294_967_296
+        or registration.get("resource_budgets", {}).get(
+            "output_and_temporary_storage_limit_bytes"
+        )
+        != 1_073_741_824
+        or registration.get("resource_budgets", {}).get("minimum_free_disk_bytes")
+        != 2_147_483_648
         or registration.get("resource_budgets", {}).get("bootstrap_replicates")
         != 20_000
         or not registration.get("protocol_documents")

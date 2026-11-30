@@ -42,6 +42,13 @@ def _record_bytes(rows: list[dict[str, Any]]) -> bytes:
     )
 
 
+def _process_peak_rss_bytes() -> int:
+    for line in Path("/proc/self/status").read_text().splitlines():
+        if line.startswith("VmHWM:"):
+            return int(line.split()[1]) * 1024
+    raise RuntimeError("seed642_verifier_peak_rss_missing")
+
+
 def _soft_limit(current: int, maximum: int) -> int:
     """Clamp soft limits correctly when the platform reports RLIM_INFINITY as -1."""
     if current == resource.RLIM_INFINITY or current < 0:
@@ -433,6 +440,112 @@ def _bootstrap(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _finite_measurement(value: Any, label: str) -> float:
+    if type(value) not in {int, float} or not math.isfinite(float(value)) or value < 0:
+        raise ValueError(f"seed642_resource_measurement_invalid:{label}")
+    return float(value)
+
+
+def _validate_primary_resources(
+    attempt_dir: Path,
+    registration: dict[str, Any],
+    execution_receipt: dict[str, Any],
+) -> dict[str, Any]:
+    """Independently recompute artifact sizes and validate worker/lifecycle readings."""
+    budgets = registration["resource_budgets"]
+    terminal = json.loads((attempt_dir / "completed.json").read_bytes())
+    domain = execution_receipt.get("domain_resource_usage", {})
+    wall = _finite_measurement(domain.get("elapsed_seconds"), "worker_elapsed")
+    cpu = _finite_measurement(domain.get("cpu_seconds"), "worker_cpu")
+    rss = _finite_measurement(domain.get("peak_rss_bytes"), "worker_peak_rss")
+    primary_storage = _finite_measurement(
+        domain.get("declared_primary_output_storage_bytes"),
+        "worker_primary_output_storage",
+    )
+    declared_storage = _finite_measurement(
+        execution_receipt.get("declared_output_storage_bytes"),
+        "worker_attempt_output_storage",
+    )
+    if domain.get("measurement_scope") != (
+        "worker process plus child CPU; three primary outputs; final receipt serialization excluded"
+    ):
+        raise ValueError("seed642_worker_resource_measurement_scope_invalid")
+    expected_primary_storage = sum(
+        (attempt_dir / name).stat().st_size
+        for name in ("authentication.json", "joined-results.jsonl", "results.json")
+    )
+    output_storage = sum(
+        (attempt_dir / name).stat().st_size
+        for name in (
+            "authentication.json",
+            "joined-results.jsonl",
+            "results.json",
+            "execution-receipt.json",
+        )
+    )
+    attempt_storage = sum(
+        path.stat().st_size for path in attempt_dir.rglob("*") if path.is_file()
+    )
+    if (
+        primary_storage != expected_primary_storage
+        or declared_storage != output_storage
+        or output_storage > budgets["output_and_temporary_storage_limit_bytes"]
+        or attempt_storage > budgets["output_and_temporary_storage_limit_bytes"]
+    ):
+        raise ValueError("seed642_independent_output_storage_measurement_mismatch")
+
+    lifecycle_elapsed = _finite_measurement(
+        terminal.get("elapsed_seconds"), "lifecycle_elapsed"
+    )
+    lifecycle_usage = terminal.get("resource_usage_delta", {})
+    lifecycle_cpu = _finite_measurement(
+        lifecycle_usage.get("user_cpu_seconds"), "lifecycle_user_cpu"
+    ) + _finite_measurement(
+        lifecycle_usage.get("system_cpu_seconds"), "lifecycle_system_cpu"
+    )
+    lifecycle_rss_units = _finite_measurement(
+        lifecycle_usage.get("max_rss_platform_units"), "lifecycle_max_rss_units"
+    )
+    if lifecycle_usage.get("max_rss_scope") != (
+        "supervisor_children_high_water_including_prior_children"
+    ):
+        raise ValueError("seed642_lifecycle_rss_scope_invalid")
+    lifecycle_rss_bytes = lifecycle_rss_units * 1024
+    free_disk = terminal.get("free_disk_bytes_before")
+    if (
+        terminal.get("status") != "completed"
+        or terminal.get("exit_status") != 0
+        or type(free_disk) is not int
+        or free_disk < budgets["minimum_free_disk_bytes"]
+        or lifecycle_elapsed > budgets["wall_time_limit_seconds"]
+        or wall > budgets["wall_time_limit_seconds"]
+        or lifecycle_elapsed + 1e-6 < wall
+        or lifecycle_cpu > budgets["cpu_time_limit_seconds"]
+        or cpu > budgets["cpu_time_limit_seconds"]
+        or lifecycle_rss_bytes > budgets["process_rss_limit_bytes"]
+        or rss > budgets["process_rss_limit_bytes"]
+    ):
+        raise ValueError("seed642_registered_execution_resource_limit_failed")
+    return {
+        "worker_elapsed_seconds": wall,
+        "lifecycle_elapsed_seconds": lifecycle_elapsed,
+        "worker_cpu_seconds": cpu,
+        "lifecycle_cpu_seconds": lifecycle_cpu,
+        "worker_peak_rss_bytes": int(rss),
+        "lifecycle_peak_rss_bytes": int(lifecycle_rss_bytes),
+        "primary_output_storage_bytes": int(primary_storage),
+        "declared_output_storage_bytes": int(output_storage),
+        "complete_attempt_storage_bytes": int(attempt_storage),
+        "free_disk_bytes_before": free_disk,
+        "registered_wall_limit_seconds": budgets["wall_time_limit_seconds"],
+        "registered_cpu_limit_seconds": budgets["cpu_time_limit_seconds"],
+        "registered_rss_limit_bytes": budgets["process_rss_limit_bytes"],
+        "registered_storage_limit_bytes": budgets[
+            "output_and_temporary_storage_limit_bytes"
+        ],
+    }
+
+
 def verify_attempt(
     attempt_dir: Path, *, output_path: Path, physical_copy_root: Path
 ) -> dict[str, Any]:
@@ -665,6 +778,9 @@ def verify_attempt(
         )
     ):
         raise ValueError("seed642_execution_receipt_mismatch")
+    primary_resource_verification = _validate_primary_resources(
+        attempt_dir, binding["registration"], receipt
+    )
     elapsed = time.monotonic() - wall_started
     cpu_after = resource.getrusage(resource.RUSAGE_SELF)
     child_cpu_after = resource.getrusage(resource.RUSAGE_CHILDREN)
@@ -678,7 +794,7 @@ def verify_attempt(
         - child_cpu_before.ru_utime
         - child_cpu_before.ru_stime
     )
-    peak_rss_bytes = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+    peak_rss_bytes = _process_peak_rss_bytes()
     if elapsed > WALL_LIMIT_SECONDS or cpu_seconds > CPU_LIMIT_SECONDS:
         raise RuntimeError(
             "seed642_independent_verification_resource_limit_exceeded:"
@@ -697,6 +813,7 @@ def verify_attempt(
         "top_action_disagreements": 23,
         "all_per_state_metrics_aggregates_classifications_and_bootstraps_reproduced": True,
         "physical_copy_member_sha256": physical_hashes,
+        "primary_execution_resource_reconstruction": primary_resource_verification,
         "resource_usage": {
             "elapsed_seconds": elapsed,
             "cpu_seconds": cpu_seconds,
