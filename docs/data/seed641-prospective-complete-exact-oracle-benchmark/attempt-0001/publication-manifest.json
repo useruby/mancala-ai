@@ -1,0 +1,64 @@
+{
+  "attempt_id": "attempt-0001",
+  "attempt_verification": {
+    "attempt_id": "attempt-0001",
+    "experiment_id": "seed641-prospective-complete-exact-oracle-benchmark",
+    "input_artifact_mismatches": [],
+    "input_artifacts_verified": true,
+    "integrity_verified": true,
+    "manifest_sha256": "d283313f576788ef3a66645025f39f62809c62cdd4747ffe2eb1e91e226fb70d",
+    "outputs_verified": 7,
+    "status": "completed",
+    "verified": true
+  },
+  "experiment_id": "seed641-prospective-complete-exact-oracle-benchmark",
+  "files": [
+    {
+      "path": "manifest.json",
+      "sha256": "d283313f576788ef3a66645025f39f62809c62cdd4747ffe2eb1e91e226fb70d",
+      "size_bytes": 10414
+    },
+    {
+      "path": "completed.json",
+      "sha256": "7340193e363d2a2f005567b5a07712dc018a16ef793dc8c33575d086de6f5175",
+      "size_bytes": 2083
+    },
+    {
+      "path": "authorization.json",
+      "sha256": "7eaff72c55c9c7174541210d9703aa4a2549f9c13bfdb18599430e631d0bacb9",
+      "size_bytes": 1362
+    },
+    {
+      "path": "execution-receipt.json",
+      "sha256": "dab859386c2f2db27a0c3293f53c8ad12e06bb2caf45b3025ae6d607e0b8957a",
+      "size_bytes": 308
+    },
+    {
+      "path": "results.json",
+      "sha256": "bfc657aaca8e1676c40ba7656a5d6c192f1cf5c0b2909c20197990b7094b812a",
+      "size_bytes": 1353
+    },
+    {
+      "path": "stdout.log",
+      "sha256": "bfc657aaca8e1676c40ba7656a5d6c192f1cf5c0b2909c20197990b7094b812a",
+      "size_bytes": 1353
+    },
+    {
+      "path": "stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    {
+      "path": "archive-reference.json",
+      "sha256": "a5b1c8f324a2c1aa66cf2b1b86d57136d3d8b60a32f9176268203bd1a40e745d",
+      "size_bytes": 934
+    },
+    {
+      "path": "seed641-prospective-complete-exact-oracle-benchmark--attempt-0001.archive-manifest.json",
+      "sha256": "efe896c480e6a3770eb126c3bd83b93e42423e1a622f3346bc6ba22d2da5c365",
+      "size_bytes": 2955
+    }
+  ],
+  "schema": "mancala-experiment-publication-v1",
+  "source_commit": "e96e4d75559bfcd3776a3ddd5e8c518a1f815704"
+}

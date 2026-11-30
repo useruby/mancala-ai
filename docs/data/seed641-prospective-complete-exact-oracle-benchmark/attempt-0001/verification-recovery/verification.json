@@ -1,0 +1,79 @@
+{
+  "all_margins_reproduced": true,
+  "attempt_id": "attempt-0001",
+  "experiment_id": "seed641-prospective-complete-exact-oracle-benchmark",
+  "independent_build_command": [
+    "/usr/bin/g++",
+    "-std=c++17",
+    "-O3",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "native/kalah_v1_tablebase/kalah_v1_tablebase.cc",
+    "-o",
+    "/home/alex/Mancala/ai/.tmp/seed641-attempt-0001-recovery-physical-copy/independently-rebuilt-kalah-v1-tablebase"
+  ],
+  "independent_queries": 512,
+  "independent_rebuild_sha256": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+  "independent_source_sha256": "15547ffccaecf940c02fd9e74fc2f52db15dca9718cadbe455e08ea1f4e20956",
+  "independent_verifier_child_peak_rss_bytes": 1422913536,
+  "independent_verifier_cpu_seconds": 8.923792,
+  "independent_verifier_elapsed_seconds": 10.390080920420587,
+  "independent_verifier_peak_rss_bytes": 1581346816,
+  "legal_action_margins_verified": 2003,
+  "physical_copy_hashes_verified": 18,
+  "physical_copy_storage_bytes": 721774852,
+  "primary_resource_reconstruction": {
+    "domain_cpu_seconds": 11.213887000000001,
+    "domain_elapsed_seconds": 13.467051236890256,
+    "domain_output_storage_bytes": 1018168,
+    "domain_peak_rss_bytes": 2155716608,
+    "lifecycle_cpu_seconds": 11.643588,
+    "lifecycle_elapsed_seconds": 14.088273740373552,
+    "lifecycle_output_storage_bytes": 1018476,
+    "lifecycle_peak_rss_bytes": 1422995456,
+    "registered_cpu_limit_seconds": 86400,
+    "registered_rss_limit_bytes": 17179869184,
+    "registered_storage_limit_bytes": 5368709120,
+    "registered_wall_limit_seconds": 86400
+  },
+  "regrets_wdl_legality_identity_and_ties_reconstructed": true,
+  "schema": "seed641-independent-verification-v1",
+  "seed640_overlap_roots_verified": 20,
+  "states_verified": 512,
+  "status": "passed",
+  "stone_bin_counts": {
+    "17": 103,
+    "18": 103,
+    "19": 102,
+    "20": 102,
+    "21": 102
+  },
+  "verification_only_recovery": {
+    "archive_manifest_sha256": "efe896c480e6a3770eb126c3bd83b93e42423e1a622f3346bc6ba22d2da5c365",
+    "archive_sha256": "75d25f0398e6a69ff153b03b882042b44da951c362b0abd90cc536350a732340",
+    "attempt_0002_authorized": false,
+    "attempt_id": "attempt-0001",
+    "attempt_manifest_sha256": "d283313f576788ef3a66645025f39f62809c62cdd4747ffe2eb1e91e226fb70d",
+    "authorization_sha256": "6fdb0addb8185f173ed40eb3158ecb4c21e90bdaf2ab376a2b8d33efe29187cd",
+    "execution_authorized": false,
+    "mode": "verification_only",
+    "original_execution_commit": "e96e4d75559bfcd3776a3ddd5e8c518a1f815704",
+    "owner_merged_corrective_pr": {
+      "merge_commit": "a27e8c506c1a1213615b12e221991d326c97b585",
+      "merged_at": "2026-11-30T19:08:09Z",
+      "merged_by": "useruby",
+      "pull_number": 647,
+      "url": "https://github.com/useruby/mancala-ai/pull/647"
+    },
+    "recovery_id": "attempt-0001-physical-copy-verifier",
+    "schema": "seed641-verification-only-recovery-receipt-v1",
+    "verification_source_commit": "a27e8c506c1a1213615b12e221991d326c97b585",
+    "verification_source_files_sha256": {
+      "docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001-verification-recovery-authorization.json": "6fdb0addb8185f173ed40eb3158ecb4c21e90bdaf2ab376a2b8d33efe29187cd",
+      "ml/alphazero_lite/seed641_verification_recovery.py": "d0839d463baf6d75166be2cc225d5e7aa387aa364b1aba38a95072a242962e61",
+      "ml/alphazero_lite/verify_seed641_exact_oracle_benchmark.py": "b855c53d54e438c21936bf7cf1d6938995f1754a24b82c4bdb7d206f59f42009"
+    },
+    "verification_source_tree": "a48c207ce43b3eb8b20dfb1aeb40d452cef599ab"
+  }
+}

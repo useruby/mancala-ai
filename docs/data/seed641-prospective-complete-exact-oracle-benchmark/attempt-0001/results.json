@@ -1,0 +1,32 @@
+{
+  "attempt_id": "attempt-0001",
+  "complete_coverage": true,
+  "cpu_seconds": 11.213887000000001,
+  "elapsed_seconds": 13.467051236890256,
+  "experiment_id": "seed641-prospective-complete-exact-oracle-benchmark",
+  "independent_rebuild_sha256": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+  "independent_solver_agreement": true,
+  "legal_action_margin_count": 2003,
+  "native_sha256": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+  "output_storage_bytes": 1018168,
+  "output_storage_limit_bytes": 5368709120,
+  "peak_rss_bytes": 2155716608,
+  "primary_sha256": "c5567422f1456f87df91e792df09f794c5f09d219b3fa8ac37798dc00e1b184d",
+  "python_process_peak_rss_bytes": 732721152,
+  "rebuilt_sha256": "1e573db410cede59ac0245f5170af1d69bec87cdc858e67e02ce35a88c023519",
+  "rss_limit_bytes": 17179869184,
+  "schema": "seed641-exact-oracle-benchmark-results-v1",
+  "seed640_overlap_roots_verified": 20,
+  "selected_inventory_sha256": "6c6b1f680b2177cb67c79a9a642216703f160131034fbf8fe86e8130910ed077",
+  "source_commit": "e96e4d75559bfcd3776a3ddd5e8c518a1f815704",
+  "state_count": 512,
+  "stone_bin_counts": {
+    "17": 103,
+    "18": 103,
+    "19": 102,
+    "20": 102,
+    "21": 102
+  },
+  "tablebase_sha256": "f126f64be2010abae6bd5f3b369b40a1cb7497b5f6903914c7ba9be0037a41a7",
+  "wall_budget_seconds": 86400
+}

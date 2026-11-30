@@ -1,0 +1,10 @@
+{
+  "independently_checked_against": 2003,
+  "margin_maps_and_optimal_action_ties_exactly_equal": true,
+  "overlap_action_margins": 82,
+  "overlap_roots": 20,
+  "schema": "seed641-seed640-overlap-verification-v1",
+  "seed640_accepted_results_sha256": "30fda9bb1afc4ac641015f2c3400d3b8faab90f3aa0d7d21becc5b9127dcdd21",
+  "seed641_primary_results_sha256": "c5567422f1456f87df91e792df09f794c5f09d219b3fa8ac37798dc00e1b184d",
+  "status": "passed"
+}
