@@ -1,0 +1,109 @@
+{
+  "acceptance_criteria": [
+    "Authenticate Seed 636 archive, sidecar, population manifest, verification and selected inventory; authenticate the complete Seed 639 attempt-0002 policy records, subset membership, model identities and accepted verification; authenticate Seed 641 attempt-0001 complete action margins, owner authorization and accepted independent recovery verification.",
+    "Join by canonical identity, production float32 identity and population index; require exact 512-row one-to-one coverage, identical legal-action sets, and exact 64-state frozen subset membership. Reject duplicate, missing, extra, reordered, identity-mismatched or illegal data.",
+    "Independently derive all six raw-policy metrics for B512 and S615 on all 512 states, preserving all exact-optimal ties; calculate paired S615-minus-B512 differences, all five stone-bin summaries, raw pooled summaries, and fixed equal one-fifth bin standardized summaries.",
+    "Classify the 23 observed top-action disagreements by exact-regret direction, WDL-class direction, and transitions into/out of the exact-optimal action set.",
+    "Repeat the complete descriptive analysis for exactly the frozen Seed 639 high-TV subset without modifying its membership.",
+    "Compute 20,000 valid Seed 623 opening-cluster bootstrap replicates using analysis seed 64220261130. Resample the observed number of opening clusters with replacement, retain each sampled cluster intact, reject draws missing any of the five bins, and continue the fixed-seed stream until 20,000 valid replicates (stop after 100 times the target if coverage cannot be obtained). Apply fixed equal one-fifth bin weights and Type-7 linear-interpolated 2.5/97.5 percentiles; label intervals descriptive stability intervals, not confidence intervals.",
+    "Independently reconstruct joins, per-state metrics, aggregates, disagreement classifications and bootstrap intervals from physical copies; require exact membership/count and deterministic reproducibility.",
+    "Report only descriptive raw-policy exact decision quality on the frozen selected population. Do not apply the post-search primary threshold or claim playing-strength improvement, clean historical non-exposure, or candidate qualification."
+  ],
+  "artifact_retention_class": "Git report and small reproducibility outputs plus verified archive of complete joined per-state analysis and bootstrap evidence",
+  "authorization_reference": null,
+  "base_commit": "090c96a3d2340aaebb62dffaa8108105911237b5",
+  "branch": "experiment/seed642-prospective-raw-policy-exact-quality-diagnostic",
+  "checkpoint_identity": null,
+  "experiment_id": "seed642-prospective-raw-policy-exact-quality-diagnostic",
+  "experiment_type": "retrospective_diagnostic",
+  "exposure_classification": "known-exposure-screened; inherited P-E4 exposure unresolved",
+  "hypothesis": "On the fixed Seed 636 selected population, S615 raw-policy choices and probability mass differ from B512 in exact decision quality, and these paired differences can be characterized without search or new inference.",
+  "input_artifacts": {
+    "/home/alex/Mancala/ai/docs/data/seed636-prospective-population/attempt-0001": "ca814374820156221dcd8cfe8fd401cde561e3338c43dc25886583418ce30bdf",
+    "/home/alex/Mancala/ai/docs/data/seed636-prospective-population/attempt-0001/selected-state-manifest.json": "d7e095f749c14a429162be91dd3bb5f67b685fab04808658f7f26ac7882c8fab",
+    "/home/alex/Mancala/ai/docs/data/seed636-prospective-population/attempt-0001/selected-state-manifest-verification.json": "4c4c177d2fd4bf8b4e0b37e65584b9c6a62ca1949c6c114b6bf891fefd15c09a",
+    "/home/alex/mancala-ai-experiment-archives/seed636-prospective-population--attempt-0001.tar.zst": "d6e454f889e6155d7dccf3bf81e6769989896389d401fc5bf4cbd058059c8bf1",
+    "/home/alex/mancala-ai-experiment-archives/seed636-prospective-population--attempt-0001.archive-manifest.json": "057358aad2d72b733a29019c21f7a3f0a9b7d68e37cd5ea2954660e59c366bc5",
+    "/home/alex/Mancala/ai/docs/data/seed639-prospective-policy-prior-classification/attempt-0002": "fef2b1d8dddf4ae3251ff7a8861aecfbe5e0562a57fdae258a24f0c79d25c4af",
+    "/home/alex/Mancala/ai/docs/data/seed639-prospective-policy-prior-classification/attempt-0002/diagnostic-subset.json": "ea42b27f1163e33be1d7adc0c7ac89136c5d9befaf7c48983c0a28fd75564497",
+    "/home/alex/Mancala/ai/docs/data/seed639-prospective-policy-prior-classification/attempt-0002/verification.json": "c9128b00e025e04621ef0fa36d40a1d4e790c01f514c79730d279382b7a665fa",
+    "/home/alex/Mancala/ai/docs/experiments/seed639-prospective-policy-prior-classification/registration.json": "0d439d1a638553c88c0509d4d2639890aabcf3059a69c11cfb67e1e220370b03",
+    "/home/alex/mancala-ai-experiment-archives/seed639-prospective-policy-prior-classification--attempt-0002.tar.zst": "a43dd467bc5f113dcdd471e39426b14018279e1a4008e795e60b445a7cfc2c94",
+    "/home/alex/mancala-ai-experiment-archives/seed639-prospective-policy-prior-classification--attempt-0002.archive-manifest.json": "4a53be6f0a2aa231e2e0b52dde648b6fcfdbaab2999c93bf3f2645d84df34231",
+    "/home/alex/Mancala/ai/docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001": "6c1f2c3fb4a2a4a7f41c65e805297822984b8c9aafb474fa30bf901665b661f6",
+    "/home/alex/Mancala/ai/docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001/verification-recovery/verification.json": "bf01a2fb59bdda44e3b1c6abbe1a402a14df85b50859dfc0823180a13f19eabb",
+    "/home/alex/Mancala/ai/docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001-verification-recovery-authorization.json": "6fdb0addb8185f173ed40eb3158ecb4c21e90bdaf2ab376a2b8d33efe29187cd",
+    "/home/alex/Mancala/ai/docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001/verification-recovery/archive-reference.json": "dedc85563abc72fb370715801704a919e46f2a921cc30e094b3e1104d28f3425",
+    "/home/alex/Mancala/ai/docs/experiments/seed641-prospective-complete-exact-oracle-benchmark/registration.json": "a32134aba4a7034d893db7d3265597d6fad29bb6388a8983a99aa9ba3050f58e",
+    "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001.tar.zst": "75d25f0398e6a69ff153b03b882042b44da951c362b0abd90cc536350a732340",
+    "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001.archive-manifest.json": "efe896c480e6a3770eb126c3bd83b93e42423e1a622f3346bc6ba22d2da5c365",
+    "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001-verification-recovery.tar.zst": "46452dc82eb54419f3b338e4080862111c65995ebec198ca92a91652da34e11f",
+    "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001-verification-recovery.archive-manifest.json": "f7b1e87200864e2b010772fa4ae9d4d60cbb01c2747c29da5343b6d8fddc7bcc",
+    "/home/alex/Mancala/ai/docs/seed623-prospective-exact-quality-benchmark.md": "8646d7acaae2501259af0c2af8f385e1776e35e9780772dac3811f43be27cc99",
+    "/home/alex/Mancala/ai/docs/seed623-631-execution-contract-amendment.md": "633742139061227f1543ff7c1360f5d8e5b97eafb50a4755b2a7b47afcc033eb",
+    "/home/alex/Mancala/ai/docs/experiment-execution-protocol.md": "69a77cdc24e2828f92d8d9eb96c75f619aa594240910c1684835fc1245519d6b"
+  },
+  "objective": "Describe paired B512/S615 raw-policy exact decision quality on the immutable Seed 636 512-state population and its frozen Seed 639 64-state high-TV subset using accepted exact labels and already-recorded complete policy vectors.",
+  "execution_scope": "Read-only authentication and analysis of the exactly 512 Seed 636 population records and the unchanged frozen 64-state Seed 639 high-TV subset, joined to accepted Seed 639 complete legal-masked raw-policy vectors and Seed 641 complete exact action labels. No new inference, solver, search, training, evaluation games, or candidate promotion.",
+  "execution_environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "HOME": "/home/alex",
+    "LANG": "C.UTF-8",
+    "LC_ALL": "C.UTF-8",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PATH": "/home/alex/.local/share/mise/installs/gh/2.93.0/gh_2.93.0_linux_amd64/bin:/usr/bin:/bin",
+    "PYTHONHASHSEED": "0"
+  },
+  "population_identity": {
+    "selected_inventory_sha256": "6c6b1f680b2177cb67c79a9a642216703f160131034fbf8fe86e8130910ed077",
+    "selected_state_manifest_sha256": "d7e095f749c14a429162be91dd3bb5f67b685fab04808658f7f26ac7882c8fab",
+    "population_size": 512,
+    "legal_action_pairs": 2003,
+    "stone_bin_quotas": {"17": 103, "18": 103, "19": 102, "20": 102, "21": 102},
+    "seed639_high_tv_subset_sha256": "ea42b27f1163e33be1d7adc0c7ac89136c5d9befaf7c48983c0a28fd75564497",
+    "seed639_high_tv_subset_count": 64
+  },
+  "protocol_documents": {
+    "docs/experiment-execution-protocol.md": "69a77cdc24e2828f92d8d9eb96c75f619aa594240910c1684835fc1245519d6b",
+    "docs/seed623-631-execution-contract-amendment.md": "633742139061227f1543ff7c1360f5d8e5b97eafb50a4755b2a7b47afcc033eb",
+    "docs/seed623-prospective-exact-quality-benchmark.md": "8646d7acaae2501259af0c2af8f385e1776e35e9780772dac3811f43be27cc99"
+  },
+  "random_seeds": [64220261130],
+  "registered_at": "2026-11-30T19:28:08.393885+00:00",
+  "resource_budgets": {
+    "wall_time_limit_seconds": 3600,
+    "cpu_time_limit_seconds": 3600,
+    "process_rss_limit_bytes": 4294967296,
+    "output_and_temporary_storage_limit_bytes": 1073741824,
+    "minimum_free_disk_bytes": 2147483648,
+    "worker_count": 1,
+    "execution_concurrency": 1,
+    "bootstrap_replicates": 20000
+  },
+  "schema": "mancala-experiment-registration-v1",
+  "scientific_protocol": "Seed 623 prospective exact-quality benchmark: fixed selected population and opening-cluster bootstrap contract; diagnostic restricted to raw policy vectors and exact labels. Six raw-policy metrics: deterministic first-index top-action exact optimality; probability mass over the complete tied exact-optimal set; exact regret of the deterministic top-prior action; sum across legal actions of prior probability times exact regret; top-action rate for actions in a strictly inferior WDL class to the exact-best class; and prior mass on such WDL-inferior actions. Report paired S615-minus-B512 differences. Bootstrap intact opening clusters with replacement, 20,000 valid replicates under analysis seed 64220261130, rejecting draws that omit any of the five stone bins, use fixed equal one-fifth weights, and use Type-7 linear interpolation for the 2.5/97.5 percentiles. Stability intervals are descriptive only. The Seed 623 post-search primary decision threshold is explicitly inapplicable.",
+  "stop_conditions": [
+    "Stop on any archive, sidecar, member hash, model identity, accepted receipt, population identity, join, legality, subset, or independent reconstruction mismatch.",
+    "Do not perform model inference, native oracle queries, MCTS, training, evaluation games, candidate promotion, or any extension/alteration of the frozen cohorts.",
+    "Preserve all source artifacts; never alter Seed 636 population membership, Seed 639 policy records or high-TV subset, or Seed 641 exact labels.",
+    "Do not apply the registered post-search primary decision threshold and do not claim playing-strength improvement, clean historical non-exposure, or candidate qualification."
+  ],
+  "registration_metadata": {
+    "scientific_protocol": "Seed 623 raw-policy exact-quality diagnostic on immutable accepted artifacts; primary 512 states and separately fixed high-TV 64 states.",
+    "resource_budgets": {
+      "wall_seconds": 3600,
+      "cpu_seconds": 3600,
+      "memory_bytes": 4294967296,
+      "storage_bytes": 1073741824,
+      "worker_count": 1,
+      "bootstrap_replicates": 20000
+    },
+    "stop_conditions": [
+      "Stop on identity, authentication, coverage, join, legality, or independent reconstruction failure.",
+      "No new inference, solver, search, training, games, or candidate promotion."
+    ],
+    "artifact_retention_class": "Git report and small reproducibility outputs plus verified archive of complete joined per-state analysis and bootstrap evidence"
+  }
+}
