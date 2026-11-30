@@ -1,0 +1,17 @@
+{
+  "archive_manifest_path": "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001-verification-recovery.archive-manifest.json",
+  "archive_manifest_sha256": "f7b1e87200864e2b010772fa4ae9d4d60cbb01c2747c29da5343b6d8fddc7bcc",
+  "archive_path": "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001-verification-recovery.tar.zst",
+  "archive_sha256": "46452dc82eb54419f3b338e4080862111c65995ebec198ca92a91652da34e11f",
+  "archive_size_bytes": 283031912,
+  "attempt_id": "attempt-0001",
+  "execution_source_commit": "e96e4d75559bfcd3776a3ddd5e8c518a1f815704",
+  "experiment_id": "seed641-prospective-complete-exact-oracle-benchmark",
+  "member_count": 80,
+  "recovery_id": "attempt-0001-physical-copy-verifier",
+  "schema": "seed641-verification-recovery-archive-reference-v1",
+  "verification_report_sha256": "bf01a2fb59bdda44e3b1c6abbe1a402a14df85b50859dfc0823180a13f19eabb",
+  "verification_source_commit": "a27e8c506c1a1213615b12e221991d326c97b585",
+  "verification_source_tree": "a48c207ce43b3eb8b20dfb1aeb40d452cef599ab",
+  "verified": true
+}

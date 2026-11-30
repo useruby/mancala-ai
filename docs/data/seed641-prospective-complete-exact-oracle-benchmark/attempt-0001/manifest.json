@@ -1,0 +1,134 @@
+{
+  "acceptance_criteria": [
+    "Before any native solver query, authenticate Seed 636 attempt-0001, its archive and sidecar, selected-state manifest and verifier, 512-row order, exact 103/103/102/102/102 stone-bin quotas, all canonical and production float32 identities, legal-action sets, and provenance.",
+    "Authenticate Seed 639 attempt-0002 independent verification and bind the primary 512-state population and frozen high-TV 64-state diagnostic subset by hashes; do not change either artifact.",
+    "Authenticate accepted Seed 640 attempt-0001 results, independent verification, owner authorization, and all 82 margins; compare its 20 calibration roots against Seed 641 output exactly.",
+    "For every one of the 512 states, persist the complete legal-action set, an exact integer margin for every legal action, best achievable margin, complete exact-optimal action set including ties, per-action regret (best margin minus action margin), and exact root-side WDL class (win/draw/loss by margin sign), together with state identity, order, stone bin, legal state, and continuation/opening provenance.",
+    "Persist exactly 512 state records and exactly 2,003 action-margin entries in the registered order; reject any missing, duplicate, extra, reordered, illegal, noninteger, or identity-mismatched result.",
+    "Independently rebuild the registered native solver with the registered compiler and recipe, then independently query and reproduce all 2,003 margins; require exact equality of full action maps and tied optimal-action sets for every state.",
+    "Independently reconstruct legality, population identities, order, quotas, per-action regret and WDL classes from a physical copy of the frozen input population and outputs; verify Seed 640 overlap margins and ties exactly.",
+    "Complete full-population oracle execution and independent verification within the registered 86,400-second wall limit and 17,179,869,184-byte process RSS limit; use one worker and preserve all resource measurements.",
+    "Complete all non-solving readiness checks and synthetic end-to-end lifecycle tests before registration PR publication. No native solver query is permitted before this registration is independently reviewed and merged by owner useruby."
+  ],
+  "attempt_id": "attempt-0001",
+  "authorization_reference": null,
+  "base_commit": "a57a38c72f0e8858c7f1a89215c36bd0210a5259",
+  "checkpoint_identity": null,
+  "command": [
+    "/usr/bin/python",
+    "-m",
+    "ml.alphazero_lite.seed641_exact_oracle_benchmark",
+    "run",
+    "--attempt-dir",
+    "/home/alex/Mancala/ai/.worktrees/seed641-prospective-complete-exact-oracle-benchmark/.experiment/runtime/attempts/attempt-0001"
+  ],
+  "configuration": {
+    "compiler": "g++ (GCC) 16.2.1 20260810",
+    "execution_scope": "Exactly the ordered 512 states of the authenticated Seed 636 primary population and exactly its 2,003 legal state-action pairs. Query every legal root action from the root side-to-move perspective, preserving extra turns. Independently rebuild and reproduce every margin. Compare all 20 Seed 640 calibration roots against their accepted exact results. Do not alter, filter, reorder, regenerate, or replace population states or the frozen Seed 639 64-state high-TV diagnostic subset.",
+    "native_sha256": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+    "platform": "Linux-7.2.6-arch2-1-x86_64-with-glibc2.44",
+    "registration_pr_authorization": {
+      "merge_commit": "e96e4d75559bfcd3776a3ddd5e8c518a1f815704",
+      "merged_at": "2026-11-30T08:59:31Z",
+      "merged_by": "useruby",
+      "pr_url": "https://github.com/useruby/mancala-ai/pull/646",
+      "pull_number": 646,
+      "registration_path": "docs/experiments/seed641-prospective-complete-exact-oracle-benchmark/registration.json",
+      "registration_sha256": "a32134aba4a7034d893db7d3265597d6fad29bb6388a8983a99aa9ba3050f58e",
+      "source_tree": "459fcd37b6124d093e75b06cb9c0b40e0dac9db3"
+    },
+    "seed639_subset_sha256": "ea42b27f1163e33be1d7adc0c7ac89136c5d9befaf7c48983c0a28fd75564497",
+    "seed640_attempt_sha256": "61b7004e9013d4e86aed0859d866a02d91c5b0f2ad6afc5fdcf0f1071162d1e8",
+    "selected_inventory_sha256": "6c6b1f680b2177cb67c79a9a642216703f160131034fbf8fe86e8130910ed077",
+    "tablebase_sha256": "f126f64be2010abae6bd5f3b369b40a1cb7497b5f6903914c7ba9be0037a41a7",
+    "worker_count": 1
+  },
+  "device": {
+    "architecture": "x86_64",
+    "kind": "cpu",
+    "platform": "Linux-7.2.6-arch2-1-x86_64-with-glibc2.44"
+  },
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "HOME": "/home/alex",
+    "LANG": "C.UTF-8",
+    "LC_ALL": "C.UTF-8",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PATH": "/home/alex/.local/share/mise/installs/gh/2.93.0/gh_2.93.0_linux_amd64/bin:/usr/bin:/bin",
+    "PYTHONHASHSEED": "0"
+  },
+  "execution_source_identity": "459fcd37b6124d093e75b06cb9c0b40e0dac9db3",
+  "experiment_id": "seed641-prospective-complete-exact-oracle-benchmark",
+  "experiment_type": "exact_oracle_benchmark",
+  "frozen_at": "2026-11-30T09:02:32.102061+00:00",
+  "hypothesis": "The independently authenticated Seed 559 tier-21 exact oracle can produce complete, independently reproduced legal-action margins for all 2,003 actions across the immutable 512-state Seed 636 population within the registered 24-hour wall and resource budgets.",
+  "input_artifacts": {
+    "/home/alex/Mancala/ai/.tmp/kalah_v1_21.kvtb": "f126f64be2010abae6bd5f3b369b40a1cb7497b5f6903914c7ba9be0037a41a7",
+    "/home/alex/Mancala/ai/.tmp/kalah_v1_tablebase_build/kalah_v1_tablebase": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+    "/home/alex/Mancala/ai/docs/data/seed559-fixed-position-feasibility/run-0003": "79522f0588a7258cf02d10b0907215d1e2025ba755fa03890ccd0696460db7f8",
+    "/home/alex/Mancala/ai/docs/data/seed636-prospective-population/attempt-0001": "ca814374820156221dcd8cfe8fd401cde561e3338c43dc25886583418ce30bdf",
+    "/home/alex/Mancala/ai/docs/data/seed636-prospective-population/attempt-0001/selected-state-manifest-verification.json": "4c4c177d2fd4bf8b4e0b37e65584b9c6a62ca1949c6c114b6bf891fefd15c09a",
+    "/home/alex/Mancala/ai/docs/data/seed636-prospective-population/attempt-0001/selected-state-manifest.json": "d7e095f749c14a429162be91dd3bb5f67b685fab04808658f7f26ac7882c8fab",
+    "/home/alex/Mancala/ai/docs/data/seed639-prospective-policy-prior-classification/attempt-0002": "fef2b1d8dddf4ae3251ff7a8861aecfbe5e0562a57fdae258a24f0c79d25c4af",
+    "/home/alex/Mancala/ai/docs/data/seed639-prospective-policy-prior-classification/attempt-0002/diagnostic-subset.json": "ea42b27f1163e33be1d7adc0c7ac89136c5d9befaf7c48983c0a28fd75564497",
+    "/home/alex/Mancala/ai/docs/data/seed639-prospective-policy-prior-classification/attempt-0002/verification.json": "c9128b00e025e04621ef0fa36d40a1d4e790c01f514c79730d279382b7a665fa",
+    "/home/alex/Mancala/ai/docs/data/seed640-prospective-exact-oracle-feasibility-calibration/attempt-0001": "61b7004e9013d4e86aed0859d866a02d91c5b0f2ad6afc5fdcf0f1071162d1e8",
+    "/home/alex/Mancala/ai/docs/experiment-execution-protocol.md": "69a77cdc24e2828f92d8d9eb96c75f619aa594240910c1684835fc1245519d6b",
+    "/home/alex/Mancala/ai/docs/experiments/seed640-prospective-exact-oracle-feasibility-calibration/registration.json": "25afac45cfbe0c03ac13097c8a79f8f3f3c69ada6ed0346b3bb3b6ced01d9047",
+    "/home/alex/Mancala/ai/docs/seed623-631-execution-contract-amendment.md": "633742139061227f1543ff7c1360f5d8e5b97eafb50a4755b2a7b47afcc033eb",
+    "/home/alex/Mancala/ai/docs/seed623-prospective-exact-quality-benchmark.md": "8646d7acaae2501259af0c2af8f385e1776e35e9780772dac3811f43be27cc99",
+    "/home/alex/Mancala/ai/native/kalah_v1_tablebase/build.sh": "0b79f212e32bbf687d9d0b43937c11839fc110d979ca69ff55ff47f4ed7923f8",
+    "/home/alex/Mancala/ai/native/kalah_v1_tablebase/kalah_v1_tablebase.cc": "15547ffccaecf940c02fd9e74fc2f52db15dca9718cadbe455e08ea1f4e20956",
+    "/home/alex/mancala-ai-experiment-archives/seed636-prospective-population--attempt-0001.archive-manifest.json": "057358aad2d72b733a29019c21f7a3f0a9b7d68e37cd5ea2954660e59c366bc5",
+    "/home/alex/mancala-ai-experiment-archives/seed636-prospective-population--attempt-0001.tar.zst": "d6e454f889e6155d7dccf3bf81e6769989896389d401fc5bf4cbd058059c8bf1"
+  },
+  "objective": "Produce and independently verify exact root-side final-score margins, optimal action sets, regret, and WDL class for every legal action on all 512 frozen Seed 636 population states, preserving the Seed 639 primary population and high-TV 64-state subset unchanged.",
+  "output_paths": [
+    "authorization.json",
+    "execution-receipt.json",
+    "primary-results.jsonl",
+    "rebuilt-results.jsonl",
+    "results.json",
+    "independent-build/build-receipt.json",
+    "independent-build/kalah_v1_tablebase"
+  ],
+  "publication_outputs": [
+    "authorization.json",
+    "execution-receipt.json",
+    "results.json"
+  ],
+  "random_seeds": [],
+  "registration_path": "docs/experiments/seed641-prospective-complete-exact-oracle-benchmark/registration.json",
+  "registration_sha256": "a32134aba4a7034d893db7d3265597d6fad29bb6388a8983a99aa9ba3050f58e",
+  "resource_budget": {
+    "additional_limits": {
+      "address_space_bytes": 17179869184,
+      "cpu_time_seconds": 86400,
+      "output_storage_bytes": 5368709120
+    },
+    "expected_runtime_seconds": 600,
+    "minimum_free_disk_bytes": 2147483648,
+    "wall_time_limit_seconds": 86400
+  },
+  "runtime_versions": {
+    "compiler_path": "/usr/bin/g++",
+    "compiler_version": "g++ (GCC) 16.2.1 20260810",
+    "gh_path": "/home/alex/.local/share/mise/installs/gh/2.93.0/gh_2.93.0_linux_amd64/bin/gh",
+    "gh_version": "gh version 2.93.0 (2026-05-27)",
+    "git_path": "/usr/bin/git",
+    "git_version": "git version 2.55.0",
+    "platform": "Linux-7.2.6-arch2-1-x86_64-with-glibc2.44",
+    "python": "3.14.7 (main, Aug 10 2026, 07:46:56) [GCC 16.1.1 20260728]",
+    "python_executable": "/usr/bin/python",
+    "python_version": "3.14.7",
+    "zstd_path": "/usr/bin/zstd",
+    "zstd_version": "*** Zstandard CLI (64-bit) v1.5.7, by Yann Collet ***"
+  },
+  "schema": "mancala-experiment-attempt-v1",
+  "source_commit": "e96e4d75559bfcd3776a3ddd5e8c518a1f815704",
+  "status": "frozen",
+  "worker_count": 1,
+  "worktree_path": "/home/alex/Mancala/ai/.worktrees/seed641-prospective-complete-exact-oracle-benchmark"
+}

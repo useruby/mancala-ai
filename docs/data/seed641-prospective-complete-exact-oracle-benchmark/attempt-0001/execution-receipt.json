@@ -1,0 +1,11 @@
+{
+  "attempt_id": "attempt-0001",
+  "cpu_seconds": 11.213887000000001,
+  "elapsed_seconds": 13.467051236890256,
+  "legal_action_margin_count": 2003,
+  "output_storage_bytes": 1018476,
+  "peak_rss_bytes": 2155716608,
+  "schema": "seed641-execution-receipt-v1",
+  "state_count": 512,
+  "status": "completed"
+}

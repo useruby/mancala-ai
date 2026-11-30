@@ -1,0 +1,42 @@
+{
+  "attempt_id": "attempt-0001",
+  "completed_at": "2026-11-30T09:02:57.874219+00:00",
+  "elapsed_seconds": 14.088273740373552,
+  "exit_status": 0,
+  "experiment_id": "seed641-prospective-complete-exact-oracle-benchmark",
+  "free_disk_bytes_before": 566708580352,
+  "manifest_sha256": "d283313f576788ef3a66645025f39f62809c62cdd4747ffe2eb1e91e226fb70d",
+  "output_sha256": {
+    "authorization.json": "7eaff72c55c9c7174541210d9703aa4a2549f9c13bfdb18599430e631d0bacb9",
+    "execution-receipt.json": "dab859386c2f2db27a0c3293f53c8ad12e06bb2caf45b3025ae6d607e0b8957a",
+    "independent-build/build-receipt.json": "c914b1067706797a61fd2df0e49b52edd030e5509c4655648515cacd9d5ce8a6",
+    "independent-build/kalah_v1_tablebase": "d898ed68e5d8a5aade35c2f148efd758478ef1c27bed934ba601b9aa353b1e48",
+    "primary-results.jsonl": "c5567422f1456f87df91e792df09f794c5f09d219b3fa8ac37798dc00e1b184d",
+    "rebuilt-results.jsonl": "1e573db410cede59ac0245f5170af1d69bec87cdc858e67e02ce35a88c023519",
+    "results.json": "bfc657aaca8e1676c40ba7656a5d6c192f1cf5c0b2909c20197990b7094b812a"
+  },
+  "reason": null,
+  "resource_usage_after": {
+    "max_rss_platform_units": 1389644,
+    "system_cpu_seconds": 2.285714,
+    "user_cpu_seconds": 9.378832
+  },
+  "resource_usage_before": {
+    "max_rss_platform_units": 53048,
+    "system_cpu_seconds": 0.009389999999999999,
+    "user_cpu_seconds": 0.011568
+  },
+  "resource_usage_delta": {
+    "max_rss_platform_units": 1389644,
+    "max_rss_scope": "supervisor_children_high_water_including_prior_children",
+    "system_cpu_seconds": 2.2763240000000002,
+    "user_cpu_seconds": 9.367263999999999
+  },
+  "schema": "mancala-experiment-attempt-result-v1",
+  "source_commit": "e96e4d75559bfcd3776a3ddd5e8c518a1f815704",
+  "started_at": "2026-11-30T09:02:43.784990+00:00",
+  "started_sha256": "54870d9d0d803d0fc9e916168a516dd48182205a276f13df8f00143b8df8de0d",
+  "status": "completed",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "bfc657aaca8e1676c40ba7656a5d6c192f1cf5c0b2909c20197990b7094b812a"
+}

@@ -1,0 +1,25 @@
+{
+  "attempt_id": "attempt-0001",
+  "experiment_id": "seed641-prospective-complete-exact-oracle-benchmark",
+  "lifecycle_start_receipt": {
+    "monotonic_ns": 6043065734872572,
+    "started_at": "2026-11-30T09:02:43.784990+00:00"
+  },
+  "lifecycle_start_receipt_sha256": "54870d9d0d803d0fc9e916168a516dd48182205a276f13df8f00143b8df8de0d",
+  "registration_path": "docs/experiments/seed641-prospective-complete-exact-oracle-benchmark/registration.json",
+  "registration_pr_authorization": {
+    "merge_commit": "e96e4d75559bfcd3776a3ddd5e8c518a1f815704",
+    "merged_at": "2026-11-30T08:59:31Z",
+    "merged_by": "useruby",
+    "pr_url": "https://github.com/useruby/mancala-ai/pull/646",
+    "pull_number": 646,
+    "registration_path": "docs/experiments/seed641-prospective-complete-exact-oracle-benchmark/registration.json",
+    "registration_sha256": "a32134aba4a7034d893db7d3265597d6fad29bb6388a8983a99aa9ba3050f58e",
+    "source_tree": "459fcd37b6124d093e75b06cb9c0b40e0dac9db3"
+  },
+  "registration_sha256": "a32134aba4a7034d893db7d3265597d6fad29bb6388a8983a99aa9ba3050f58e",
+  "schema": "seed641-execution-authorization-v1",
+  "source_commit": "e96e4d75559bfcd3776a3ddd5e8c518a1f815704",
+  "source_tree": "459fcd37b6124d093e75b06cb9c0b40e0dac9db3",
+  "worktree_path": "/home/alex/Mancala/ai/.worktrees/seed641-prospective-complete-exact-oracle-benchmark"
+}
