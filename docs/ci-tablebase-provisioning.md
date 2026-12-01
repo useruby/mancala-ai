@@ -44,6 +44,8 @@ Do not run these publication steps without explicit owner approval. Before
 creating a draft, verify the local source and repository setting:
 
 ```bash
+TABLEBASE=model-artifact/runtime/kalah_v1_21.kvtb
+VERIFY_DIR=.tmp/kalah-v1-tablebase-release-verification
 test "$(stat -c '%s' "$TABLEBASE")" = 709635072
 test "$(sha256sum "$TABLEBASE" | cut -d' ' -f1)" = f126f64be2010abae6bd5f3b369b40a1cb7497b5f6903914c7ba9be0037a41a7
 gh api repos/useruby/mancala-ai/immutable-releases
