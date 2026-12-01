@@ -62,6 +62,7 @@ Use `requirements-dev.txt` for shared repo tooling such as Ruff and `pre-commit`
 
 - AlphaZero-lite operations guide: `ml/alphazero_lite/README.md`
 - AlphaZero-lite development reference: `docs/alphazero-lite-development.md`
+- CI/local Kalah tablebase provisioning: `docs/ci-tablebase-provisioning.md`
 
 ## Public repo follow-ups
 
