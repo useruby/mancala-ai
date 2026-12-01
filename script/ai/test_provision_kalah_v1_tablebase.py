@@ -67,6 +67,73 @@ class ProvisionTablebaseTests(unittest.TestCase):
         self.assertFalse((self.cache / provisioner.SHA256 / provisioner.ASSET).exists())
         self.assertFalse(self.destination.exists())
 
+    def test_same_size_corrupt_release_response_fails_sha256_authentication(
+        self,
+    ) -> None:
+        self.configure_fixture_identity()
+        response = b"X" * len(self.payload)
+
+        with (
+            patch.object(provisioner, "urlopen", return_value=BytesIO(response)),
+            self.assertRaisesRegex(ValueError, "SHA-256 mismatch"),
+        ):
+            provisioner.provision(self.destination, self.cache)
+
+        self.assertFalse((self.cache / provisioner.SHA256 / provisioner.ASSET).exists())
+        self.assertFalse(self.destination.exists())
+
+    def test_interrupted_download_cleans_temporary_file_and_preserves_destination(
+        self,
+    ) -> None:
+        self.configure_fixture_identity()
+        self.destination.parent.mkdir(parents=True)
+        self.destination.write_bytes(b"existing destination")
+
+        class InterruptedResponse:
+            def __init__(self) -> None:
+                self.read_count = 0
+
+            def __enter__(self) -> InterruptedResponse:
+                return self
+
+            def __exit__(self, *_exc: object) -> None:
+                return None
+
+            def read(self, size: int | None = -1) -> bytes:
+                del size
+                if self.read_count:
+                    raise OSError("simulated interrupted download")
+                self.read_count += 1
+                return self.payload[:4]
+
+            payload = self.payload
+
+        with (
+            patch.object(
+                provisioner,
+                "urlopen",
+                return_value=InterruptedResponse(),
+            ),
+            self.assertRaisesRegex(OSError, "interrupted"),
+        ):
+            provisioner.provision(self.destination, self.cache)
+
+        self.assertEqual(b"existing destination", self.destination.read_bytes())
+        self.assertEqual([], list((self.cache / provisioner.SHA256).iterdir()))
+
+    def test_failed_download_preserves_existing_destination(self) -> None:
+        self.configure_fixture_identity()
+        self.destination.parent.mkdir(parents=True)
+        self.destination.write_bytes(b"existing destination")
+
+        with (
+            patch.object(provisioner, "urlopen", return_value=BytesIO(b"invalid")),
+            self.assertRaisesRegex(ValueError, "size mismatch"),
+        ):
+            provisioner.provision(self.destination, self.cache)
+
+        self.assertEqual(b"existing destination", self.destination.read_bytes())
+
     def test_same_size_corrupt_cached_artifact_fails_sha256_authentication(
         self,
     ) -> None:
