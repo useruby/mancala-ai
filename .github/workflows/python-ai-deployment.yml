@@ -34,8 +34,21 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Test tablebase provisioner without network access
+        run: python3 -m unittest script.ai.test_provision_kalah_v1_tablebase -v
+      - name: Restore authenticated tablebase cache
+        uses: actions/cache/restore@v4
         with:
-          lfs: true
+          path: .tmp/tablebase-cache
+          key: kalah-v1-tablebase-f126f64be2010abae6bd5f3b369b40a1cb7497b5f6903914c7ba9be0037a41a7
+      - name: Provision authenticated tablebase
+        run: python3 script/ai/provision_kalah_v1_tablebase.py
+      - name: Save tablebase cache from trusted main workflow
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: .tmp/tablebase-cache
+          key: kalah-v1-tablebase-f126f64be2010abae6bd5f3b369b40a1cb7497b5f6903914c7ba9be0037a41a7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12.8"
