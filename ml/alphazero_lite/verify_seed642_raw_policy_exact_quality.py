@@ -49,6 +49,19 @@ def _process_peak_rss_bytes() -> int:
     raise RuntimeError("seed642_verifier_peak_rss_missing")
 
 
+def _validate_verifier_resource_measurements(
+    elapsed_seconds: float, cpu_seconds: float, peak_rss_bytes: int
+) -> None:
+    if (
+        not math.isfinite(elapsed_seconds)
+        or not math.isfinite(cpu_seconds)
+        or elapsed_seconds > WALL_LIMIT_SECONDS
+        or cpu_seconds > CPU_LIMIT_SECONDS
+        or peak_rss_bytes > MEMORY_LIMIT_BYTES
+    ):
+        raise RuntimeError("seed642_independent_verification_resource_limit_exceeded")
+
+
 def _soft_limit(current: int, maximum: int) -> int:
     """Clamp soft limits correctly when the platform reports RLIM_INFINITY as -1."""
     if current == resource.RLIM_INFINITY or current < 0:
@@ -795,11 +808,7 @@ def verify_attempt(
         - child_cpu_before.ru_stime
     )
     peak_rss_bytes = _process_peak_rss_bytes()
-    if elapsed > WALL_LIMIT_SECONDS or cpu_seconds > CPU_LIMIT_SECONDS:
-        raise RuntimeError(
-            "seed642_independent_verification_resource_limit_exceeded:"
-            f"elapsed={elapsed}:cpu={cpu_seconds}:rss={peak_rss_bytes}"
-        )
+    _validate_verifier_resource_measurements(elapsed, cpu_seconds, peak_rss_bytes)
     result = {
         "schema": "seed642-independent-verification-v1",
         "status": "passed",

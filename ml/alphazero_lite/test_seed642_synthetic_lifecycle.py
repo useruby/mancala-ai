@@ -699,6 +699,15 @@ def test_verifier_resource_soft_limits_handle_infinity():
     assert verifier._soft_limit(2048, 1024) == 1024
 
 
+def test_verifier_rejects_peak_rss_over_registered_limit():
+    with pytest.raises(RuntimeError, match="resource_limit_exceeded"):
+        verifier._validate_verifier_resource_measurements(
+            elapsed_seconds=1.0,
+            cpu_seconds=1.0,
+            peak_rss_bytes=verifier.MEMORY_LIMIT_BYTES + 1,
+        )
+
+
 def test_primary_resource_limits_are_applied_and_restored():
     before_as = analysis.resource.getrlimit(analysis.resource.RLIMIT_AS)
     before_cpu = analysis.resource.getrlimit(analysis.resource.RLIMIT_CPU)
