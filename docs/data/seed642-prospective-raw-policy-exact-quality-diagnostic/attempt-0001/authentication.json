@@ -1,0 +1,144 @@
+{
+  "accepted_receipts": {
+    "seed636": {
+      "selected_count": 512,
+      "selected_inventory_sha256": "6c6b1f680b2177cb67c79a9a642216703f160131034fbf8fe86e8130910ed077",
+      "verification_status": "verified"
+    },
+    "seed639": {
+      "completion_receipt": {
+        "attempt_id": "attempt-0002",
+        "completed_at": "2026-11-28T13:16:47.984808+00:00",
+        "elapsed_seconds": 53.79956667870283,
+        "exit_status": 0,
+        "experiment_id": "seed639-prospective-policy-prior-classification",
+        "free_disk_bytes_before": 580984541184,
+        "manifest_sha256": "164060dbc000df2882796d5915ca292605b5d750761e032fc8e29ee1389f2a8d",
+        "output_sha256": {
+          "seed639-output": "cea6d8b9c7a250763983d33ec80075d17d6c3ef3e074ab379917a131c5858aa0",
+          "seed639-output/authentication.json": "f25f612c08bea17d7572d209332a874bd4299c285b5ec80b29ca96e2efd54e95",
+          "seed639-output/diagnostic-subset.json": "ea42b27f1163e33be1d7adc0c7ac89136c5d9befaf7c48983c0a28fd75564497",
+          "seed639-output/population-preflight.json": "bf37eb4443fc1a4c91b8235ea085d4970c57119a6c9e1be6bfdd2eb808b8e387",
+          "seed639-output/population-preflight.jsonl": "81f89b209aee7b6cb3317be5fc62e1e9792c78c85c9fae241f80a2f91da905be",
+          "seed639-output/preflight-receipt.json": "686d1228efd6ed306639150b6b8727c0c5ec50de720243c053b2e8a1fc24cfa3",
+          "seed639-output/results.json": "46b79df9e178339ef242bb87902b193761eb3b3dd38c1341d1325e95d1237369",
+          "seed639-output/runtime.json": "b00f0a632dd4ca81bcbb167e7cfa77206a3a11d665030f5db7994028b316a8e8",
+          "seed639-output/state-records": "422463aab810b8530546a225cf0de69635cf3c7d2094dcada4bd60ee60cec9e2",
+          "seed639-output/subset-relationship.json": "668387f6dd61f36fb464b20ce8e9ab2770772b95542e9bf4a0015d2100f1047c",
+          "seed639-output/summary.json": "5159b0a415a199afe5ca699f0761f7fcec279beaac7578c3502e66fae5397206"
+        },
+        "reason": null,
+        "resource_usage_after": {
+          "max_rss_platform_units": 1426608,
+          "system_cpu_seconds": 2.015833,
+          "user_cpu_seconds": 50.80703
+        },
+        "resource_usage_before": {
+          "max_rss_platform_units": 53620,
+          "system_cpu_seconds": 0.014667999999999999,
+          "user_cpu_seconds": 0.008402999999999999
+        },
+        "resource_usage_delta": {
+          "max_rss_platform_units": 1426608,
+          "max_rss_scope": "supervisor_children_high_water_including_prior_children",
+          "system_cpu_seconds": 2.0011650000000003,
+          "user_cpu_seconds": 50.798626999999996
+        },
+        "schema": "mancala-experiment-attempt-result-v1",
+        "source_commit": "d63cc1ea6026cdd860fc641de112cf90323c9615",
+        "started_at": "2026-11-28T13:15:54.184042+00:00",
+        "started_sha256": "c82b8b2acee0a5b87adc85a24880a4385cdc563ceba18623a8424a51dc0ca519",
+        "status": "completed",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "46b79df9e178339ef242bb87902b193761eb3b3dd38c1341d1325e95d1237369"
+      },
+      "model_identity": {
+        "B512": "bd181ef6c9ea99902d0a02bec1fa30b7b73c0827f5a38b06e839d1ab3375824c",
+        "S615": "cdf1e36c4c9374f28b182757b12471b3f00567eb59825bb938435cb56cf8d780",
+        "historical_seed615_evaluation_freeze_sha256": "ba30f5e3efadf3358db9f03c7b4eba4f69b23e2f95dcb4089723a1fb9664f32b"
+      },
+      "registration_pr": {
+        "current_registration_sha256": "0d439d1a638553c88c0509d4d2639890aabcf3059a69c11cfb67e1e220370b03",
+        "experiment_id": "seed639-prospective-policy-prior-classification",
+        "merge_commit": "d63cc1ea6026cdd860fc641de112cf90323c9615",
+        "merge_timestamp": "2026-11-28T13:10:41Z",
+        "merged_by": "useruby",
+        "pr_number": 642,
+        "pr_url": "https://github.com/useruby/mancala-ai/pull/642",
+        "registration_path": "docs/experiments/seed639-prospective-policy-prior-classification/registration.json",
+        "registration_sha256": "0d439d1a638553c88c0509d4d2639890aabcf3059a69c11cfb67e1e220370b03",
+        "repository": "useruby/mancala-ai"
+      },
+      "verification_passed": true,
+      "verified_states": 512
+    },
+    "seed641": {
+      "execution_pr": {
+        "merge_commit": "e96e4d75559bfcd3776a3ddd5e8c518a1f815704",
+        "merged_at": "2026-11-30T08:59:31Z",
+        "merged_by": "useruby",
+        "pr_url": "https://github.com/useruby/mancala-ai/pull/646",
+        "pull_number": 646,
+        "registration_path": "docs/experiments/seed641-prospective-complete-exact-oracle-benchmark/registration.json",
+        "registration_sha256": "a32134aba4a7034d893db7d3265597d6fad29bb6388a8983a99aa9ba3050f58e",
+        "source_tree": "459fcd37b6124d093e75b06cb9c0b40e0dac9db3"
+      },
+      "verification_recovery_pr": {
+        "merge_commit": "a27e8c506c1a1213615b12e221991d326c97b585",
+        "merged_at": "2026-11-30T19:08:09Z",
+        "merged_by": "useruby",
+        "pull_number": 647,
+        "url": "https://github.com/useruby/mancala-ai/pull/647"
+      },
+      "verification_recovery_receipt": {
+        "archive_manifest_sha256": "efe896c480e6a3770eb126c3bd83b93e42423e1a622f3346bc6ba22d2da5c365",
+        "archive_sha256": "75d25f0398e6a69ff153b03b882042b44da951c362b0abd90cc536350a732340",
+        "attempt_0002_authorized": false,
+        "attempt_id": "attempt-0001",
+        "attempt_manifest_sha256": "d283313f576788ef3a66645025f39f62809c62cdd4747ffe2eb1e91e226fb70d",
+        "authorization_sha256": "6fdb0addb8185f173ed40eb3158ecb4c21e90bdaf2ab376a2b8d33efe29187cd",
+        "execution_authorized": false,
+        "mode": "verification_only",
+        "original_execution_commit": "e96e4d75559bfcd3776a3ddd5e8c518a1f815704",
+        "owner_merged_corrective_pr": {
+          "merge_commit": "a27e8c506c1a1213615b12e221991d326c97b585",
+          "merged_at": "2026-11-30T19:08:09Z",
+          "merged_by": "useruby",
+          "pull_number": 647,
+          "url": "https://github.com/useruby/mancala-ai/pull/647"
+        },
+        "recovery_id": "attempt-0001-physical-copy-verifier",
+        "schema": "seed641-verification-only-recovery-receipt-v1",
+        "verification_source_commit": "a27e8c506c1a1213615b12e221991d326c97b585",
+        "verification_source_files_sha256": {
+          "docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001-verification-recovery-authorization.json": "6fdb0addb8185f173ed40eb3158ecb4c21e90bdaf2ab376a2b8d33efe29187cd",
+          "ml/alphazero_lite/seed641_verification_recovery.py": "d0839d463baf6d75166be2cc225d5e7aa387aa364b1aba38a95072a242962e61",
+          "ml/alphazero_lite/verify_seed641_exact_oracle_benchmark.py": "b855c53d54e438c21936bf7cf1d6938995f1754a24b82c4bdb7d206f59f42009"
+        },
+        "verification_source_tree": "a48c207ce43b3eb8b20dfb1aeb40d452cef599ab"
+      },
+      "verification_status": "passed",
+      "verified_action_margins": 2003,
+      "verified_states": 512
+    }
+  },
+  "archive_member_counts": {
+    "seed636": 22,
+    "seed639": 526,
+    "seed641": 12,
+    "seed641_recovery": 80
+  },
+  "exact_state_records": 512,
+  "high_tv_subset_count": 64,
+  "joined_state_records": 512,
+  "models": {
+    "B512": "bd181ef6c9ea99902d0a02bec1fa30b7b73c0827f5a38b06e839d1ab3375824c",
+    "S615": "cdf1e36c4c9374f28b182757b12471b3f00567eb59825bb938435cb56cf8d780",
+    "historical_seed615_evaluation_freeze_sha256": "ba30f5e3efadf3358db9f03c7b4eba4f69b23e2f95dcb4089723a1fb9664f32b"
+  },
+  "no_new_inference_oracle_queries_or_search": true,
+  "policy_state_records": 512,
+  "population_records": 512,
+  "schema": "seed642-input-authentication-v1",
+  "status": "passed"
+}

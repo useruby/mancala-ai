@@ -1,0 +1,13 @@
+{
+  "archive_manifest_path": "/home/alex/mancala-ai-experiment-archives/seed642-prospective-raw-policy-exact-quality-diagnostic--attempt-0001.archive-manifest.json",
+  "archive_manifest_sha256": "ad606670e9e6d328cfbb2ef43af48f5bf0c9821f52f5d34396debbc777c33d53",
+  "archive_path": "/home/alex/mancala-ai-experiment-archives/seed642-prospective-raw-policy-exact-quality-diagnostic--attempt-0001.tar.zst",
+  "archive_sha256": "73ce7f1aa0dcc80f441a1d82bd1f49ed02a377771c7655f732590dece0dd6c0b",
+  "attempt_id": "attempt-0001",
+  "attempt_manifest_sha256": "7a3139a407a6a2eac59257408b8da502edd4594c70a9a3e70d6d263597aeb680",
+  "experiment_id": "seed642-prospective-raw-policy-exact-quality-diagnostic",
+  "required_artifact_inventory_sha256": "24ab82d8e5a74cd935c26b702cb0ff6dea7a0d8033cdfdc274278341cb6443b6",
+  "schema": "mancala-experiment-archive-reference-v1",
+  "source_commit": "5c4ccce32eb8535c430fb72c3e73f9e8355ba57b",
+  "verified": true
+}
