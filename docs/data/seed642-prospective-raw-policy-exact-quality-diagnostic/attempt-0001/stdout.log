@@ -1,0 +1,28 @@
+{
+  "analysis_seed": 64220261130,
+  "attempt_id": "attempt-0001",
+  "bootstrap_replicates_per_cohort": 20000,
+  "declared_output_storage_bytes": 2233446,
+  "domain_resource_usage": {
+    "address_space_limit_bytes": 4294967296,
+    "cpu_seconds": 9.974784000000001,
+    "cpu_time_limit_seconds": 3600,
+    "declared_primary_output_storage_bytes": 2232263,
+    "elapsed_seconds": 11.55571925174445,
+    "free_disk_bytes_before": 542177394688,
+    "measurement_scope": "worker process plus child CPU; three primary outputs; final receipt serialization excluded",
+    "output_storage_limit_bytes": 1073741824,
+    "peak_rss_bytes": 112201728,
+    "wall_time_limit_seconds": 3600
+  },
+  "experiment_id": "seed642-prospective-raw-policy-exact-quality-diagnostic",
+  "high_tv_state_count": 64,
+  "joined_results_sha256": "9d3d9761e14c60f33da4244d2fe18c5a4d2fcab4f1e4da72413f42a89412261d",
+  "mcts_training_or_games_performed": false,
+  "model_inference_performed": false,
+  "oracle_queries_performed": false,
+  "results_sha256": "4e166fb0209f155f02c6c24525b9d772dcc53156e1a0611077582e28c2fca3d4",
+  "schema": "seed642-execution-receipt-v1",
+  "state_count": 512,
+  "status": "completed"
+}

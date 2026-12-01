@@ -1,0 +1,125 @@
+{
+  "acceptance_criteria": [
+    "Authenticate Seed 636 archive, sidecar, population manifest, verification and selected inventory; authenticate the complete Seed 639 attempt-0002 policy records, subset membership, model identities and accepted verification; authenticate Seed 641 attempt-0001 complete action margins, owner authorization and accepted independent recovery verification.",
+    "Join by canonical identity, production float32 identity and population index; require exact 512-row one-to-one coverage, identical legal-action sets, and exact 64-state frozen subset membership. Reject duplicate, missing, extra, reordered, identity-mismatched or illegal data.",
+    "Independently derive all six raw-policy metrics for B512 and S615 on all 512 states, preserving all exact-optimal ties; calculate paired S615-minus-B512 differences, all five stone-bin summaries, raw pooled summaries, and fixed equal one-fifth bin standardized summaries.",
+    "Classify the 23 observed top-action disagreements by exact-regret direction, WDL-class direction, and transitions into/out of the exact-optimal action set.",
+    "Repeat the complete descriptive analysis for exactly the frozen Seed 639 high-TV subset without modifying its membership.",
+    "Compute 20,000 valid Seed 623 opening-cluster bootstrap replicates using analysis seed 64220261130. Resample the observed number of opening clusters with replacement, retain each sampled cluster intact, reject draws missing any of the five bins, and continue the fixed-seed stream until 20,000 valid replicates (stop after 100 times the target if coverage cannot be obtained). Apply fixed equal one-fifth bin weights and Type-7 linear-interpolated 2.5/97.5 percentiles; label intervals descriptive stability intervals, not confidence intervals.",
+    "Independently reconstruct joins, per-state metrics, aggregates, disagreement classifications and bootstrap intervals from physical copies; require exact membership/count and deterministic reproducibility.",
+    "Report only descriptive raw-policy exact decision quality on the frozen selected population. Do not apply the post-search primary threshold or claim playing-strength improvement, clean historical non-exposure, or candidate qualification."
+  ],
+  "attempt_id": "attempt-0001",
+  "authorization_reference": null,
+  "base_commit": "090c96a3d2340aaebb62dffaa8108105911237b5",
+  "checkpoint_identity": null,
+  "command": [
+    "/usr/bin/python",
+    "-m",
+    "ml.alphazero_lite.seed642_raw_policy_exact_quality",
+    "run",
+    "--attempt-dir",
+    "/home/alex/Mancala/ai/.worktrees/seed642-prospective-raw-policy-exact-quality-diagnostic/.experiment/runtime/attempts/attempt-0001"
+  ],
+  "configuration": {
+    "analysis_seed": 64220261130,
+    "bootstrap_replicates": 20000,
+    "execution_scope": "Read-only authentication and analysis of the exactly 512 Seed 636 population records and the unchanged frozen 64-state Seed 639 high-TV subset, joined to accepted Seed 639 complete legal-masked raw-policy vectors and Seed 641 complete exact action labels. No new inference, solver, search, training, evaluation games, or candidate promotion.",
+    "high_tv_subset_count": 64,
+    "no_new_inference_or_search": true,
+    "population_size": 512,
+    "registration_pr_authorization": {
+      "merge_commit": "5c4ccce32eb8535c430fb72c3e73f9e8355ba57b",
+      "merged_at": "2026-12-01T10:15:32Z",
+      "merged_by": "useruby",
+      "pr_url": "https://github.com/useruby/mancala-ai/pull/649",
+      "pull_number": 649,
+      "registration_path": "docs/experiments/seed642-prospective-raw-policy-exact-quality-diagnostic/registration.json",
+      "registration_sha256": "5837e30d32fe5b2a3abc82c49d047987e3abdf0b7177537dcdcc21bb5f860d3e",
+      "source_tree": "1130e6426dc9cdd1633bc8e789eea3c75ad93afd"
+    },
+    "selected_inventory_sha256": "6c6b1f680b2177cb67c79a9a642216703f160131034fbf8fe86e8130910ed077"
+  },
+  "device": {
+    "kind": "cpu",
+    "platform": "Linux-7.2.6-arch2-1-x86_64-with-glibc2.44"
+  },
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "HOME": "/home/alex",
+    "LANG": "C.UTF-8",
+    "LC_ALL": "C.UTF-8",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PATH": "/home/alex/.local/share/mise/installs/gh/2.93.0/gh_2.93.0_linux_amd64/bin:/usr/bin:/bin",
+    "PYTHONHASHSEED": "0"
+  },
+  "execution_source_identity": "1130e6426dc9cdd1633bc8e789eea3c75ad93afd",
+  "experiment_id": "seed642-prospective-raw-policy-exact-quality-diagnostic",
+  "experiment_type": "retrospective_diagnostic",
+  "frozen_at": "2026-12-01T18:20:56.179341+00:00",
+  "hypothesis": "On the fixed Seed 636 selected population, S615 raw-policy choices and probability mass differ from B512 in exact decision quality, and these paired differences can be characterized without search or new inference.",
+  "input_artifacts": {
+    "/home/alex/Mancala/ai/docs/data/seed636-prospective-population/attempt-0001": "ca814374820156221dcd8cfe8fd401cde561e3338c43dc25886583418ce30bdf",
+    "/home/alex/Mancala/ai/docs/data/seed636-prospective-population/attempt-0001/selected-state-manifest-verification.json": "4c4c177d2fd4bf8b4e0b37e65584b9c6a62ca1949c6c114b6bf891fefd15c09a",
+    "/home/alex/Mancala/ai/docs/data/seed636-prospective-population/attempt-0001/selected-state-manifest.json": "d7e095f749c14a429162be91dd3bb5f67b685fab04808658f7f26ac7882c8fab",
+    "/home/alex/Mancala/ai/docs/data/seed639-prospective-policy-prior-classification/attempt-0002": "fef2b1d8dddf4ae3251ff7a8861aecfbe5e0562a57fdae258a24f0c79d25c4af",
+    "/home/alex/Mancala/ai/docs/data/seed639-prospective-policy-prior-classification/attempt-0002/diagnostic-subset.json": "ea42b27f1163e33be1d7adc0c7ac89136c5d9befaf7c48983c0a28fd75564497",
+    "/home/alex/Mancala/ai/docs/data/seed639-prospective-policy-prior-classification/attempt-0002/verification.json": "c9128b00e025e04621ef0fa36d40a1d4e790c01f514c79730d279382b7a665fa",
+    "/home/alex/Mancala/ai/docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001": "6c1f2c3fb4a2a4a7f41c65e805297822984b8c9aafb474fa30bf901665b661f6",
+    "/home/alex/Mancala/ai/docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001-verification-recovery-authorization.json": "6fdb0addb8185f173ed40eb3158ecb4c21e90bdaf2ab376a2b8d33efe29187cd",
+    "/home/alex/Mancala/ai/docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001/verification-recovery/archive-reference.json": "dedc85563abc72fb370715801704a919e46f2a921cc30e094b3e1104d28f3425",
+    "/home/alex/Mancala/ai/docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001/verification-recovery/verification.json": "bf01a2fb59bdda44e3b1c6abbe1a402a14df85b50859dfc0823180a13f19eabb",
+    "/home/alex/Mancala/ai/docs/experiment-execution-protocol.md": "69a77cdc24e2828f92d8d9eb96c75f619aa594240910c1684835fc1245519d6b",
+    "/home/alex/Mancala/ai/docs/experiments/seed639-prospective-policy-prior-classification/registration.json": "0d439d1a638553c88c0509d4d2639890aabcf3059a69c11cfb67e1e220370b03",
+    "/home/alex/Mancala/ai/docs/experiments/seed641-prospective-complete-exact-oracle-benchmark/registration.json": "a32134aba4a7034d893db7d3265597d6fad29bb6388a8983a99aa9ba3050f58e",
+    "/home/alex/Mancala/ai/docs/seed623-631-execution-contract-amendment.md": "633742139061227f1543ff7c1360f5d8e5b97eafb50a4755b2a7b47afcc033eb",
+    "/home/alex/Mancala/ai/docs/seed623-prospective-exact-quality-benchmark.md": "8646d7acaae2501259af0c2af8f385e1776e35e9780772dac3811f43be27cc99",
+    "/home/alex/mancala-ai-experiment-archives/seed636-prospective-population--attempt-0001.archive-manifest.json": "057358aad2d72b733a29019c21f7a3f0a9b7d68e37cd5ea2954660e59c366bc5",
+    "/home/alex/mancala-ai-experiment-archives/seed636-prospective-population--attempt-0001.tar.zst": "d6e454f889e6155d7dccf3bf81e6769989896389d401fc5bf4cbd058059c8bf1",
+    "/home/alex/mancala-ai-experiment-archives/seed639-prospective-policy-prior-classification--attempt-0002.archive-manifest.json": "4a53be6f0a2aa231e2e0b52dde648b6fcfdbaab2999c93bf3f2645d84df34231",
+    "/home/alex/mancala-ai-experiment-archives/seed639-prospective-policy-prior-classification--attempt-0002.tar.zst": "a43dd467bc5f113dcdd471e39426b14018279e1a4008e795e60b445a7cfc2c94",
+    "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001-verification-recovery.archive-manifest.json": "f7b1e87200864e2b010772fa4ae9d4d60cbb01c2747c29da5343b6d8fddc7bcc",
+    "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001-verification-recovery.tar.zst": "46452dc82eb54419f3b338e4080862111c65995ebec198ca92a91652da34e11f",
+    "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001.archive-manifest.json": "efe896c480e6a3770eb126c3bd83b93e42423e1a622f3346bc6ba22d2da5c365",
+    "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001.tar.zst": "75d25f0398e6a69ff153b03b882042b44da951c362b0abd90cc536350a732340"
+  },
+  "objective": "Describe paired B512/S615 raw-policy exact decision quality on the immutable Seed 636 512-state population and its frozen Seed 639 64-state high-TV subset using accepted exact labels and already-recorded complete policy vectors.",
+  "output_paths": [
+    "authentication.json",
+    "joined-results.jsonl",
+    "results.json",
+    "execution-receipt.json"
+  ],
+  "publication_outputs": [
+    "authentication.json",
+    "results.json",
+    "execution-receipt.json"
+  ],
+  "random_seeds": [
+    64220261130
+  ],
+  "registration_path": "docs/experiments/seed642-prospective-raw-policy-exact-quality-diagnostic/registration.json",
+  "registration_sha256": "5837e30d32fe5b2a3abc82c49d047987e3abdf0b7177537dcdcc21bb5f860d3e",
+  "resource_budget": {
+    "additional_limits": {
+      "address_space_bytes": 4294967296,
+      "cpu_time_seconds": 3600,
+      "output_storage_bytes": 1073741824
+    },
+    "expected_runtime_seconds": 900,
+    "minimum_free_disk_bytes": 2147483648,
+    "wall_time_limit_seconds": 3600
+  },
+  "runtime_versions": {
+    "platform": "Linux-7.2.6-arch2-1-x86_64-with-glibc2.44",
+    "python": "3.14.7 (main, Aug 10 2026, 07:46:56) [GCC 16.1.1 20260728]",
+    "python_version": "3.14.7"
+  },
+  "schema": "mancala-experiment-attempt-v1",
+  "source_commit": "5c4ccce32eb8535c430fb72c3e73f9e8355ba57b",
+  "status": "frozen",
+  "worker_count": 1,
+  "worktree_path": "/home/alex/Mancala/ai/.worktrees/seed642-prospective-raw-policy-exact-quality-diagnostic"
+}

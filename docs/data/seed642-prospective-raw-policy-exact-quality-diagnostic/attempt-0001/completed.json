@@ -1,0 +1,39 @@
+{
+  "attempt_id": "attempt-0001",
+  "completed_at": "2026-12-01T18:21:20.459856+00:00",
+  "elapsed_seconds": 11.976649994030595,
+  "exit_status": 0,
+  "experiment_id": "seed642-prospective-raw-policy-exact-quality-diagnostic",
+  "free_disk_bytes_before": 542177394688,
+  "manifest_sha256": "7a3139a407a6a2eac59257408b8da502edd4594c70a9a3e70d6d263597aeb680",
+  "output_sha256": {
+    "authentication.json": "edbe4b5e3e852d96262fc3a8a2c669ccb7bde82b70d10caa8551a25007721ecb",
+    "execution-receipt.json": "b5f42d0733091fc0ea38967676668e29ea454e0fb06b2572da683573dc540449",
+    "joined-results.jsonl": "9d3d9761e14c60f33da4244d2fe18c5a4d2fcab4f1e4da72413f42a89412261d",
+    "results.json": "4e166fb0209f155f02c6c24525b9d772dcc53156e1a0611077582e28c2fca3d4"
+  },
+  "reason": null,
+  "resource_usage_after": {
+    "max_rss_platform_units": 109572,
+    "system_cpu_seconds": 1.03385,
+    "user_cpu_seconds": 9.344272
+  },
+  "resource_usage_before": {
+    "max_rss_platform_units": 53168,
+    "system_cpu_seconds": 0.023986,
+    "user_cpu_seconds": 0.022871
+  },
+  "resource_usage_delta": {
+    "max_rss_platform_units": 109572,
+    "max_rss_scope": "supervisor_children_high_water_including_prior_children",
+    "system_cpu_seconds": 1.0098639999999999,
+    "user_cpu_seconds": 9.321401
+  },
+  "schema": "mancala-experiment-attempt-result-v1",
+  "source_commit": "5c4ccce32eb8535c430fb72c3e73f9e8355ba57b",
+  "started_at": "2026-12-01T18:21:08.482521+00:00",
+  "started_sha256": "3012fb1c8dc4ef7b2e6a575a880b6e9f3e0dde803d3e2810df48464afc9e08df",
+  "status": "completed",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "b5f42d0733091fc0ea38967676668e29ea454e0fb06b2572da683573dc540449"
+}
