@@ -13,6 +13,13 @@ authenticated on every invocation; a cache miss downloads the versioned
 release asset and verifies it before publishing the cache file. Only a push to
 `main` saves the shared cache.
 
+PR workflows can restore a cache created on `main`, but do not save into the
+trusted `main` cache. Since PR #650 is intentionally not being merged during
+this verification, its cold-cache run cannot establish a trusted warm cache.
+After merge, verify that a `main` run saves the cache, then rerun both affected
+workflows and confirm they report a cache hit and still authenticate the
+cached object before materialization.
+
 For local development, run from the repository root:
 
 ```bash
