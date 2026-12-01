@@ -63,6 +63,7 @@ def provision(destination: Path, cache_dir: Path) -> None:
                 shutil.copyfileobj(source, temporary, length=1024 * 1024)
             temporary.flush()
             authenticate(temporary_path)
+            temporary_path.chmod(0o644)
             os.replace(temporary_path, destination)
         except BaseException:
             temporary_path.unlink(missing_ok=True)

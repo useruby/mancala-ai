@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 from io import BytesIO
 from pathlib import Path
+import stat
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -35,6 +36,7 @@ class ProvisionTablebaseTests(unittest.TestCase):
         ) as open_url:
             provisioner.provision(self.destination, self.cache)
             self.assertEqual(self.payload, self.destination.read_bytes())
+            self.assertEqual(0o644, stat.S_IMODE(self.destination.stat().st_mode))
             self.destination.unlink()
             provisioner.provision(self.destination, self.cache)
 
