@@ -12,6 +12,7 @@ import shutil
 import signal
 import time
 from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -86,16 +87,38 @@ def _verify_primary_resource_receipts(
     receipt_path = attempt / "execution-receipt.json"
     receipt = json.loads(receipt_path.read_bytes())
     budgets = registration["resource_budgets"]
-    usage = receipt.get("resource_usage", {})
-    worker_cpu = float(usage.get("worker_process_cpu_seconds", -1.0))
-    child_cpu = float(usage.get("child_process_cpu_seconds", -1.0))
-    total_cpu = float(usage.get("cpu_seconds", -1.0))
-    output_storage = _declared_outputs_bytes(attempt, manifest.get("outputs", []))
+    output_paths = manifest.get("output_paths")
+    if (
+        not isinstance(output_paths, list)
+        or not output_paths
+        or any(not isinstance(path, str) or not path for path in output_paths)
+        or len(set(output_paths)) != len(output_paths)
+        or "execution-receipt.json" not in output_paths
+    ):
+        raise ValueError("seed643_verifier_frozen_output_inventory_invalid")
+    for relative in output_paths:
+        experiment_lifecycle._safe_member_path(relative)
+    output_storage = _declared_outputs_bytes(attempt, output_paths)
     terminal = completed.get("resource_usage_delta", {})
     terminal_cpu = float(terminal.get("user_cpu_seconds", 0.0)) + float(
         terminal.get("system_cpu_seconds", 0.0)
     )
     max_rss_bytes = int(terminal.get("max_rss_platform_units", 2**63 - 1)) * 1024
+    worker_cpu = float(receipt.get("worker_process_cpu_seconds", -1.0))
+    child_cpu = float(receipt.get("child_process_cpu_seconds", -1.0))
+    total_cpu = float(receipt.get("cpu_seconds", -1.0))
+    started_at = started.get("started_at")
+    started_monotonic_ns = started.get("monotonic_ns")
+    terminal_started_at = completed.get("started_at")
+    completed_at = completed.get("completed_at")
+    try:
+        started_timestamp = datetime.fromisoformat(started_at)
+        terminal_timestamp = datetime.fromisoformat(completed_at)
+        terminal_elapsed = float(completed["elapsed_seconds"])
+    except (TypeError, ValueError, KeyError) as error:
+        raise ValueError("seed643_verifier_lifecycle_timestamp_invalid") from error
+    timestamp_elapsed = (terminal_timestamp - started_timestamp).total_seconds()
+    terminal_output_hashes = completed.get("output_sha256", {})
     expected_limits = {
         "wall_seconds": budgets["wall_time_limit_seconds"],
         "cpu_seconds": budgets["cpu_time_limit_seconds"],
@@ -111,10 +134,22 @@ def _verify_primary_resource_receipts(
         or completed.get("source_commit") != manifest.get("source_commit")
         or completed.get("manifest_sha256")
         != hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+        or type(started_monotonic_ns) is not int
+        or started_monotonic_ns <= 0
+        or not isinstance(started_at, str)
+        or started_timestamp.utcoffset() is None
+        or not isinstance(completed_at, str)
+        or terminal_timestamp.utcoffset() is None
+        or terminal_started_at != started_at
         or completed.get("started_sha256")
         != hashlib.sha256(started_path.read_bytes()).hexdigest()
-        or started.get("experiment_id") != registration["experiment_id"]
-        or started.get("attempt_id") != manifest.get("attempt_id")
+        or not math.isfinite(timestamp_elapsed)
+        or not math.isfinite(terminal_elapsed)
+        or not math.isfinite(float(receipt.get("elapsed_seconds", float("nan"))))
+        or not math.isfinite(terminal_cpu)
+        or timestamp_elapsed < 0.0
+        or timestamp_elapsed + 0.1 < terminal_elapsed
+        or timestamp_elapsed > budgets["wall_time_limit_seconds"]
         or receipt.get("status") != "completed"
         or receipt.get("experiment_id") != registration["experiment_id"]
         or receipt.get("attempt_id") != manifest.get("attempt_id")
@@ -124,26 +159,29 @@ def _verify_primary_resource_receipts(
         or not math.isclose(
             worker_cpu + child_cpu, total_cpu, rel_tol=0.0, abs_tol=1e-9
         )
-        or usage.get("elapsed_seconds", float("inf"))
+        or type(receipt.get("peak_rss_bytes")) is not int
+        or receipt.get("peak_rss_bytes", -1) < 0
+        or receipt.get("elapsed_seconds", float("inf"))
         > budgets["wall_time_limit_seconds"]
         or total_cpu > budgets["cpu_time_limit_seconds"]
-        or usage.get("peak_rss_bytes", 2**63 - 1) > budgets["process_rss_limit_bytes"]
-        or output_storage != usage.get("output_storage_bytes")
+        or receipt.get("peak_rss_bytes", 2**63 - 1) > budgets["process_rss_limit_bytes"]
+        or type(receipt.get("output_storage_bytes")) is not int
+        or output_storage != receipt.get("output_storage_bytes")
         or output_storage > budgets["output_and_temporary_storage_limit_bytes"]
-        or completed.get("elapsed_seconds", float("inf"))
-        > budgets["wall_time_limit_seconds"]
+        or terminal_elapsed > budgets["wall_time_limit_seconds"]
         or terminal_cpu > budgets["cpu_time_limit_seconds"]
         or max_rss_bytes > budgets["process_rss_limit_bytes"]
-        or max_rss_bytes < usage.get("peak_rss_bytes", 2**63 - 1)
+        or max_rss_bytes < receipt.get("peak_rss_bytes", 2**63 - 1)
         or terminal.get("max_rss_scope")
         != "supervisor_children_high_water_including_prior_children"
         or completed.get("free_disk_bytes_before", 0)
         < budgets["minimum_free_disk_bytes"]
         or any(
-            completed.get("output_sha256", {}).get(relative)
+            terminal_output_hashes.get(relative)
             != experiment_lifecycle.artifact_sha256(attempt / relative)
-            for relative in manifest.get("outputs", [])
+            for relative in output_paths
         )
+        or set(terminal_output_hashes) != set(output_paths)
     ):
         raise ValueError("seed643_verifier_primary_resource_receipt_invalid")
     return {
@@ -151,9 +189,12 @@ def _verify_primary_resource_receipts(
         "child_process_cpu_seconds": child_cpu,
         "worker_plus_child_cpu_seconds": total_cpu,
         "lifecycle_cpu_seconds": terminal_cpu,
-        "worker_elapsed_seconds": usage["elapsed_seconds"],
-        "lifecycle_elapsed_seconds": completed["elapsed_seconds"],
-        "worker_peak_rss_bytes": usage["peak_rss_bytes"],
+        "worker_elapsed_seconds": receipt["elapsed_seconds"],
+        "lifecycle_elapsed_seconds": terminal_elapsed,
+        "lifecycle_started_at": started_at,
+        "lifecycle_completed_at": completed_at,
+        "lifecycle_monotonic_start_ns": started_monotonic_ns,
+        "worker_peak_rss_bytes": receipt["peak_rss_bytes"],
         "lifecycle_peak_rss_bytes": max_rss_bytes,
         "actual_declared_output_storage_bytes": output_storage,
         "registered_limits": expected_limits

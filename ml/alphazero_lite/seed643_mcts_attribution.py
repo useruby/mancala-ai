@@ -1124,6 +1124,47 @@ def _declared_output_storage_bytes(attempt_dir: Path, outputs: list[str]) -> int
     return total
 
 
+def write_execution_receipt(
+    attempt_dir: Path,
+    receipt: dict[str, Any],
+    output_paths: list[str],
+    *,
+    output_storage_without_receipt: int | None = None,
+) -> dict[str, Any]:
+    """Serialize the production execution receipt with its own bytes counted."""
+    if (
+        not output_paths
+        or len(set(output_paths)) != len(output_paths)
+        or "execution-receipt.json" not in output_paths
+    ):
+        raise ValueError("seed643_frozen_output_inventory_invalid")
+    receipt_relative = "execution-receipt.json"
+    observed_output_storage = _declared_output_storage_bytes(
+        attempt_dir, [path for path in output_paths if path != receipt_relative]
+    )
+    if (
+        output_storage_without_receipt is not None
+        and output_storage_without_receipt != observed_output_storage
+    ):
+        raise ValueError("seed643_output_storage_prewrite_measurement_mismatch")
+    output_storage_without_receipt = observed_output_storage
+    payload = b""
+    for _ in range(16):
+        receipt["output_storage_bytes"] = output_storage_without_receipt + len(payload)
+        payload = (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode()
+        actual_declaration = output_storage_without_receipt + len(payload)
+        if receipt["output_storage_bytes"] == actual_declaration:
+            break
+    else:
+        raise RuntimeError("seed643_output_storage_fixed_point_failed")
+    receipt["output_storage_bytes"] = actual_declaration
+    payload = (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode()
+    _write_bytes_exclusive(attempt_dir / receipt_relative, payload)
+    if _declared_output_storage_bytes(attempt_dir, output_paths) != actual_declaration:
+        raise RuntimeError("seed643_actual_output_storage_mismatch")
+    return receipt
+
+
 def _authenticate_runtime(registration: dict[str, Any]) -> dict[str, Any]:
 
     runtime_identity = authenticate_runtime_identity(registration)
@@ -1300,17 +1341,12 @@ def execute_benchmark(
         }
     )
     _write_json_exclusive(attempt_dir / "results.json", report)
-    output_names = [
-        "authentication.json",
-        "authenticated-model-artifacts",
-        "search-records.jsonl",
-        "network-expansions.jsonl",
-        "simulation-traces.jsonl",
-        "results.json",
-        "execution-receipt.json",
-    ]
+    output_paths = authorization["manifest"].get("output_paths")
+    if not isinstance(output_paths, list) or not output_paths:
+        raise ValueError("seed643_frozen_output_inventory_invalid")
     declared_bytes_without_receipt = _declared_output_storage_bytes(
-        attempt_dir, [name for name in output_names if name != "execution-receipt.json"]
+        attempt_dir,
+        [path for path in output_paths if path != "execution-receipt.json"],
     )
     cpu_usage = _cpu_usage_delta(cpu_before)
     receipt = {
@@ -1326,7 +1362,6 @@ def execute_benchmark(
         "elapsed_seconds": time.monotonic() - started,
         **cpu_usage,
         "peak_rss_bytes": _process_peak_rss_bytes(),
-        "output_storage_bytes": None,
         "resource_limits": {
             "wall_seconds": WALL_LIMIT_SECONDS,
             "cpu_seconds": CPU_LIMIT_SECONDS,
@@ -1344,19 +1379,12 @@ def execute_benchmark(
             )
         },
     }
-    receipt_bytes = b""
-    for _ in range(16):
-        receipt["output_storage_bytes"] = declared_bytes_without_receipt + len(
-            receipt_bytes
-        )
-        receipt_bytes = (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode()
-        actual_declaration = declared_bytes_without_receipt + len(receipt_bytes)
-        if receipt["output_storage_bytes"] == actual_declaration:
-            break
-    else:
-        raise RuntimeError("seed643_output_storage_fixed_point_failed")
-    receipt["output_storage_bytes"] = actual_declaration
-    receipt_bytes = (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode()
+    receipt = write_execution_receipt(
+        attempt_dir,
+        receipt,
+        output_paths,
+        output_storage_without_receipt=declared_bytes_without_receipt,
+    )
     if (
         receipt["elapsed_seconds"] > WALL_LIMIT_SECONDS
         or receipt["cpu_seconds"] > CPU_LIMIT_SECONDS
@@ -1366,9 +1394,8 @@ def execute_benchmark(
         or receipt["output_storage_bytes"] > OUTPUT_LIMIT_BYTES
     ):
         raise RuntimeError("seed643_resource_or_simulation_postflight_failed")
-    _write_bytes_exclusive(attempt_dir / "execution-receipt.json", receipt_bytes)
     if (
-        _declared_output_storage_bytes(attempt_dir, output_names)
+        _declared_output_storage_bytes(attempt_dir, output_paths)
         != receipt["output_storage_bytes"]
     ):
         raise RuntimeError("seed643_actual_output_storage_mismatch")

@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
-import json
 import hashlib
+import json
 import inspect
+import os
 import random
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
 
+from ml.alphazero_lite import experiment_lifecycle
 from ml.alphazero_lite.kalah_rules import KalahGame
 from ml.alphazero_lite.self_play import PUCT
 from ml.alphazero_lite import seed643_mcts_attribution as benchmark
@@ -296,108 +300,234 @@ def test_registration_retains_frozen_population_arms_budgets_and_bootstrap_count
     }
 
 
-def _synthetic_resource_attempt(root: Path, *, lifecycle_cpu: float = 2.5) -> Path:
-    root.mkdir()
-    outputs = ["record.json", "execution-receipt.json"]
-    (root / "record.json").write_text("synthetic output\n")
-    manifest = {
-        "status": "frozen",
-        "experiment_id": benchmark.EXPERIMENT_ID,
-        "attempt_id": "attempt-0001",
-        "source_commit": "a" * 40,
-        "outputs": outputs,
-    }
-    manifest_bytes = (json.dumps(manifest, sort_keys=True) + "\n").encode()
-    (root / "manifest.json").write_bytes(manifest_bytes)
-    started = {
-        "experiment_id": benchmark.EXPERIMENT_ID,
-        "attempt_id": "attempt-0001",
-    }
-    started_bytes = (json.dumps(started, sort_keys=True) + "\n").encode()
-    (root / "started.json").write_bytes(started_bytes)
-    limits = {
-        "wall_seconds": 10,
-        "cpu_seconds": 10,
-        "address_space_bytes": 10_000_000,
-        "output_storage_bytes": 10_000,
-    }
-    receipt = {
-        "status": "completed",
-        "experiment_id": benchmark.EXPERIMENT_ID,
-        "attempt_id": "attempt-0001",
-        "resource_limits": limits,
-        "resource_usage": {
-            "worker_process_cpu_seconds": 2.0,
-            "child_process_cpu_seconds": 0.5,
-            "cpu_seconds": 2.5,
-            "elapsed_seconds": 3.0,
-            "peak_rss_bytes": 1_000_000,
-            "output_storage_bytes": 0,
-        },
-    }
-    base = (root / "record.json").stat().st_size
-    payload = b""
-    for _ in range(10):
-        receipt["resource_usage"]["output_storage_bytes"] = base + len(payload)
-        payload = (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode()
-    receipt["resource_usage"]["output_storage_bytes"] = base + len(payload)
-    payload = (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode()
-    (root / "execution-receipt.json").write_bytes(payload)
-    completed = {
-        "status": "completed",
-        "exit_status": 0,
-        "experiment_id": benchmark.EXPERIMENT_ID,
-        "attempt_id": "attempt-0001",
-        "source_commit": "a" * 40,
-        "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
-        "started_sha256": hashlib.sha256(started_bytes).hexdigest(),
-        "elapsed_seconds": 3.2,
-        "free_disk_bytes_before": 1_000_000,
-        "resource_usage_delta": {
-            "user_cpu_seconds": lifecycle_cpu - 0.5,
-            "system_cpu_seconds": 0.5,
-            "max_rss_platform_units": 1000,
-            "max_rss_scope": "supervisor_children_high_water_including_prior_children",
-        },
-        "output_sha256": {
-            name: hashlib.sha256((root / name).read_bytes()).hexdigest()
-            for name in outputs
-        },
-    }
-    (root / "completed.json").write_text(json.dumps(completed))
-    return root
+def _run_lifecycle_resource_attempt(
+    root: Path,
+    *,
+    cpu_limit_seconds: int = 60,
+    corrupt_started_binding: bool = False,
+    corrupt_output_binding: bool = False,
+) -> tuple[Path, dict[str, Any]]:
+    repository = root / "repository"
+    repository.mkdir(parents=True)
 
-
-def test_independent_resource_verifier_reconciles_worker_children_and_terminal(
-    tmp_path: Path,
-) -> None:
-    attempt = _synthetic_resource_attempt(tmp_path / "valid")
-    registration = {
-        "experiment_id": benchmark.EXPERIMENT_ID,
-        "resource_budgets": {
-            "wall_time_limit_seconds": 10,
-            "cpu_time_limit_seconds": 10,
-            "process_rss_limit_bytes": 10_000_000,
-            "output_and_temporary_storage_limit_bytes": 10_000,
-            "minimum_free_disk_bytes": 100_000,
-        },
-    }
-    reconstructed = independent_verifier._verify_primary_resource_receipts(
-        attempt, registration
-    )
-    assert reconstructed["child_process_cpu_seconds"] == 0.5
-    assert reconstructed["worker_plus_child_cpu_seconds"] == 2.5
-    assert reconstructed["lifecycle_terminal_validated"] is True
-
-    invalid_attempt = _synthetic_resource_attempt(
-        tmp_path / "invalid", lifecycle_cpu=20.0
-    )
-    with pytest.raises(
-        ValueError, match="seed643_verifier_primary_resource_receipt_invalid"
-    ):
-        independent_verifier._verify_primary_resource_receipts(
-            invalid_attempt, registration
+    def git(cwd: Path, *args: str) -> str:
+        completed = subprocess.run(
+            ["git", "-C", str(cwd), *args],
+            check=True,
+            capture_output=True,
+            text=True,
         )
+        return completed.stdout.strip()
+
+    git(repository, "init", "-b", "main")
+    git(repository, "config", "user.name", "Seed 643 lifecycle receipt test")
+    git(repository, "config", "user.email", "seed643-lifecycle@example.invalid")
+    (repository / "README.md").write_text("synthetic lifecycle fixture\n")
+    git(repository, "add", "README.md")
+    git(repository, "commit", "-m", "initialize resource fixture")
+    base_commit = git(repository, "rev-parse", "HEAD")
+    worktree = experiment_lifecycle.create_worktree(
+        repository,
+        "seed643-resource-fixture",
+        "experiment/seed643-resource-fixture",
+        base_commit,
+        hypothesis="Synthetic resource receipts are accepted and verified.",
+        objective="Exercise lifecycle and output resource receipt validation.",
+        experiment_type="synthetic_lifecycle_test",
+        random_seeds=[17],
+        input_artifacts={},
+        checkpoint_identity=None,
+        acceptance_criteria=[
+            "Lifecycle receipts and declared output inventory verify."
+        ],
+        worktree_root=root / "worktrees",
+    )
+    registration_path = worktree / experiment_lifecycle.registration_repository_path(
+        "seed643-resource-fixture"
+    )
+    git(
+        worktree,
+        "add",
+        ".experiment/.gitignore",
+        str(registration_path.relative_to(worktree)),
+    )
+    git(worktree, "commit", "-m", "register synthetic resource fixture")
+    attempt = worktree / ".experiment/runtime/attempts/attempt-0001"
+    output_paths = ["resource-fixture.json", "execution-receipt.json"]
+    limits = {
+        "wall_seconds": 60,
+        "cpu_seconds": cpu_limit_seconds,
+        "address_space_bytes": 1_000_000_000,
+        "output_storage_bytes": 1_000_000,
+    }
+    worker = """
+import hashlib, json, sys, time
+from pathlib import Path
+from ml.alphazero_lite.seed643_mcts_attribution import (
+    _cpu_usage_delta, _cpu_usage_snapshot, _process_peak_rss_bytes,
+    write_execution_receipt,
+)
+attempt = Path(sys.argv[1])
+output_paths = json.loads(sys.argv[2])
+limits = json.loads(sys.argv[3])
+started = time.monotonic()
+before = _cpu_usage_snapshot()
+(attempt / "resource-fixture.json").write_text(json.dumps({"synthetic": True}) + "\\n")
+sum(i * i for i in range(500000))
+cpu = _cpu_usage_delta(before)
+receipt = {
+    "status": "completed",
+    "experiment_id": "seed643-resource-fixture",
+    "attempt_id": "attempt-0001",
+    "synthetic_resource_fixture": True,
+    "elapsed_seconds": time.monotonic() - started,
+    **cpu,
+    "peak_rss_bytes": _process_peak_rss_bytes(),
+    "resource_limits": limits,
+    "sha256": {
+        "resource-fixture.json": hashlib.sha256(
+            (attempt / "resource-fixture.json").read_bytes()
+        ).hexdigest()
+    },
+}
+write_execution_receipt(attempt, receipt, output_paths)
+"""
+    environment = {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "HOME": os.environ.get("HOME", str(Path.home())),
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+        "PYTHONPATH": str(ROOT),
+        "OPENBLAS_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+        "CUDA_VISIBLE_DEVICES": "",
+    }
+    attempt = experiment_lifecycle.freeze_attempt(
+        worktree,
+        attempt_id="attempt-0001",
+        command=[
+            sys.executable,
+            "-c",
+            worker,
+            str(attempt),
+            json.dumps(output_paths),
+            json.dumps(limits),
+        ],
+        configuration={"synthetic_resource_receipt": True},
+        runtime_versions={"python": sys.version},
+        device={"kind": "cpu"},
+        worker_count=1,
+        expected_runtime_seconds=1,
+        wall_time_limit_seconds=60,
+        minimum_free_disk_bytes=0,
+        additional_resource_limits={
+            "cpu_time_seconds": cpu_limit_seconds,
+            "address_space_bytes": 1_000_000_000,
+            "output_storage_bytes": 1_000_000,
+        },
+        outputs=output_paths,
+        publication_outputs=["resource-fixture.json"],
+        input_artifacts={},
+        random_seeds=[17],
+        environment=environment,
+    )
+    experiment_lifecycle.execute_attempt(
+        attempt,
+        expected_manifest_sha256=experiment_lifecycle.sha256_file(
+            attempt / "manifest.json"
+        ),
+    )
+    if corrupt_started_binding:
+        started_path = attempt / "started.json"
+        started = json.loads(started_path.read_bytes())
+        started["monotonic_ns"] += 1
+        started_path.write_text(json.dumps(started, sort_keys=True) + "\n")
+    if corrupt_output_binding:
+        completed_path = attempt / "completed.json"
+        completed = json.loads(completed_path.read_bytes())
+        completed["output_sha256"].pop("resource-fixture.json")
+        completed_path.write_text(json.dumps(completed, sort_keys=True) + "\n")
+    registration = {
+        "experiment_id": "seed643-resource-fixture",
+        "resource_budgets": {
+            "wall_time_limit_seconds": 60,
+            "cpu_time_limit_seconds": cpu_limit_seconds,
+            "process_rss_limit_bytes": 1_000_000_000,
+            "output_and_temporary_storage_limit_bytes": 1_000_000,
+            "minimum_free_disk_bytes": 0,
+        },
+    }
+    return attempt, registration
+
+
+def test_independent_resource_verifier_uses_common_lifecycle_and_receipt_serializers() -> (
+    None
+):
+    scratch_root = ROOT / ".tmp"
+    scratch_root.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(
+        dir=scratch_root, prefix="seed643-resource-lifecycle-"
+    ) as temporary:
+        temp_root = Path(temporary)
+        attempt, registration = _run_lifecycle_resource_attempt(temp_root / "valid")
+        started = json.loads((attempt / "started.json").read_bytes())
+        completed = json.loads((attempt / "completed.json").read_bytes())
+        receipt = json.loads((attempt / "execution-receipt.json").read_bytes())
+        assert set(started) == {"started_at", "monotonic_ns"}
+        assert type(started["monotonic_ns"]) is int and started["monotonic_ns"] > 0
+        assert completed["started_at"] == started["started_at"]
+        assert "resource_usage" not in receipt
+        assert "worker_process_cpu_seconds" in receipt
+        assert "child_process_cpu_seconds" in receipt
+
+        reconstructed = independent_verifier._verify_primary_resource_receipts(
+            attempt, registration
+        )
+        assert reconstructed["child_process_cpu_seconds"] >= 0.0
+        assert reconstructed["worker_plus_child_cpu_seconds"] == pytest.approx(
+            reconstructed["worker_process_cpu_seconds"]
+            + reconstructed["child_process_cpu_seconds"]
+        )
+        assert reconstructed["lifecycle_terminal_validated"] is True
+
+        over_budget_attempt, over_budget_registration = _run_lifecycle_resource_attempt(
+            temp_root / "over-budget", cpu_limit_seconds=0
+        )
+        assert (
+            json.loads((over_budget_attempt / "execution-receipt.json").read_bytes())[
+                "cpu_seconds"
+            ]
+            > over_budget_registration["resource_budgets"]["cpu_time_limit_seconds"]
+        )
+        with pytest.raises(
+            ValueError, match="seed643_verifier_primary_resource_receipt_invalid"
+        ):
+            independent_verifier._verify_primary_resource_receipts(
+                over_budget_attempt, over_budget_registration
+            )
+
+        corrupt_attempt, corrupt_registration = _run_lifecycle_resource_attempt(
+            temp_root / "corrupt-binding", corrupt_started_binding=True
+        )
+        with pytest.raises(
+            ValueError, match="seed643_verifier_primary_resource_receipt_invalid"
+        ):
+            independent_verifier._verify_primary_resource_receipts(
+                corrupt_attempt, corrupt_registration
+            )
+
+        corrupt_output_attempt, corrupt_output_registration = (
+            _run_lifecycle_resource_attempt(
+                temp_root / "corrupt-output-binding", corrupt_output_binding=True
+            )
+        )
+        with pytest.raises(
+            ValueError, match="seed643_verifier_primary_resource_receipt_invalid"
+        ):
+            independent_verifier._verify_primary_resource_receipts(
+                corrupt_output_attempt, corrupt_output_registration
+            )
 
 
 def _records(*, improvement: bool) -> tuple[list[dict], dict[str, dict]]:
