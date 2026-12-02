@@ -41,31 +41,43 @@ It rehashes the registered archives, publication receipts, model artifacts,
 runtime binaries, NumPy dependency lock, and exact 512/64 membership while
 explicitly leaving exact action rows unloaded and model inference/search unused.
 
-The registration PR must be independently reviewed and merged by `useruby`
-before preparing a production freeze. The authorization correction retains PR
-#652 and merge `5497500133b6c6ab23d23fdd104006327891e07a` as historical evidence.
-For the corrective registration PR, pass its number as a lookup parameter; the
-entry point fetches that PR directly and authenticates the repository, `main`
-target, owner merge, exact source commit, ancestry, registration amendment and
-digest, and all registered protocol blobs. The number itself grants no authority.
-Execution is bound to the exact corrective owner-merge commit. Use the repository's
-existing lifecycle:
+The attempt-0001 failure is published at
+[`docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0001/`](../../data/seed643-prospective-controlled-mcts-attribution/attempt-0001/).
+It is classified as an implementation failure; its scientific outputs are
+missing and no scientific conclusion is available. The retained archive has 15
+verified members and is bound by the published reference and sidecar.
+
+The corrective registration amendment authorizes exactly one corrected
+attempt-0002 and binds that authorization to attempt-0001's manifest, failed
+receipt, archive digest, sidecar digest and complete member inventory. It
+preserves PR #652 and merge `5497500133b6c6ab23d23fdd104006327891e07a` as
+historical evidence, and PR #653 and merge
+`0bc8e5926e5f563e943797df5253f0a6831a046c` as the authorization used for the
+failed attempt. Before attempt-0002 can be frozen or run, this corrective PR
+must be independently reviewed and merged by `useruby`.
+
+Pass the merged corrective PR number as a lookup parameter; the entry point
+fetches that PR directly and authenticates the repository, `main` target, owner
+merge, exact source commit, ancestry, registration amendment and digest, and all
+registered protocol blobs. The number itself grants no authority. Execution is
+bound to the exact corrective owner-merge commit. Use the repository's existing
+lifecycle with `ATTEMPT_ID=attempt-0002`:
 
 ```sh
 WORKTREE="$PWD/.worktrees/seed643-prospective-controlled-mcts-attribution"
-CORRECTIVE_PR_NUMBER="<corrective PR number after owner merge>"
+CORRECTIVE_PR_NUMBER="<merged corrective PR number>"
 export PATH="/home/alex/.local/share/mise/installs/gh/2.93.0/gh_2.93.0_linux_amd64/bin:/usr/bin:/bin"
 /usr/bin/python -m ml.alphazero_lite.seed643_authorization prepare-freeze-spec \
   --worktree "$WORKTREE" \
   --registration-pr-number "$CORRECTIVE_PR_NUMBER" \
-  --output "$WORKTREE/.experiment/runtime/attempt-0001-freeze.json"
+  --output "$WORKTREE/.experiment/runtime/attempt-0002-freeze.json"
 FROZEN=$(/usr/bin/python -m ml.alphazero_lite.seed643_authorization freeze \
   --worktree "$WORKTREE" \
   --registration-pr-number "$CORRECTIVE_PR_NUMBER" \
-  --spec "$WORKTREE/.experiment/runtime/attempt-0001-freeze.json")
+  --spec "$WORKTREE/.experiment/runtime/attempt-0002-freeze.json")
 ATTEMPT_DIR=$(/usr/bin/python -c 'import json,sys; print(json.loads(sys.argv[1][sys.argv[1].find("{"):])["attempt_dir"])' "$FROZEN")
 MANIFEST_SHA256=$(/usr/bin/python -c 'import json,sys; print(json.loads(sys.argv[1][sys.argv[1].find("{"):])["manifest_sha256"])' "$FROZEN")
-PUBLICATION_DIR="$WORKTREE/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0001"
+PUBLICATION_DIR="$WORKTREE/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0002"
 /usr/bin/python -m ml.alphazero_lite.experiment_lifecycle run \
   "$ATTEMPT_DIR" --manifest-sha256 "$MANIFEST_SHA256"
 /usr/bin/python -m ml.alphazero_lite.verify_seed643_mcts_attribution \

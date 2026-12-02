@@ -1,0 +1,60 @@
+{
+  "archive_manifest_sha256": "7247d73a183379857210b25b4b3ea85802f68c9255be267ceaa3b9f83adce20d",
+  "archive_member_count": 15,
+  "archive_member_inventory_sha256": "7adc3cbfe2a3477f5874ca2229c761ef6179172cbf2a6913b1ef5202562bb989",
+  "archive_reference": {
+    "archive_manifest_path": "/home/alex/mancala-ai-experiment-archives/seed643-prospective-controlled-mcts-attribution--attempt-0001.archive-manifest.json",
+    "archive_manifest_sha256": "7247d73a183379857210b25b4b3ea85802f68c9255be267ceaa3b9f83adce20d",
+    "archive_path": "/home/alex/mancala-ai-experiment-archives/seed643-prospective-controlled-mcts-attribution--attempt-0001.tar.zst",
+    "archive_sha256": "1d93eb8bcceb0920558851a24f04866618bf79437d72c1a4e8ecf09cb09dc151",
+    "attempt_id": "attempt-0001",
+    "attempt_manifest_sha256": "8f31a113cdf581054e94e4f0a4e8c6fbdbe7984d1c0eec57d348a91b8822f54b",
+    "experiment_id": "seed643-prospective-controlled-mcts-attribution",
+    "required_artifact_inventory_sha256": "7adc3cbfe2a3477f5874ca2229c761ef6179172cbf2a6913b1ef5202562bb989",
+    "schema": "mancala-experiment-archive-reference-v1",
+    "source_commit": "0bc8e5926e5f563e943797df5253f0a6831a046c",
+    "verified": true
+  },
+  "attempt_id": "attempt-0001",
+  "attempt_verification": {
+    "attempt_id": "attempt-0001",
+    "experiment_id": "seed643-prospective-controlled-mcts-attribution",
+    "input_artifact_mismatches": [],
+    "input_artifacts_verified": true,
+    "integrity_verified": true,
+    "manifest_sha256": "8f31a113cdf581054e94e4f0a4e8c6fbdbe7984d1c0eec57d348a91b8822f54b",
+    "outputs_verified": 0,
+    "status": "failed",
+    "verified": true
+  },
+  "classification": "failed due to implementation error; no scientific conclusion available",
+  "experiment_id": "seed643-prospective-controlled-mcts-attribution",
+  "failed_receipt_sha256": "a3b1fd65cb2d7c829c2e01dabfe5dcba222e9b9e803e3303f939958cc99bfe40",
+  "failure": {
+    "elapsed_seconds": 5.7369705038145185,
+    "exception": "TypeError: a bytes-like object is required, not 'str'",
+    "exit_status": 1,
+    "location": "run_searches while writing search-records.jsonl",
+    "reason": "nonzero_exit_status"
+  },
+  "manifest_sha256": "8f31a113cdf581054e94e4f0a4e8c6fbdbe7984d1c0eec57d348a91b8822f54b",
+  "published_files": {
+    "archive-reference.json": "97bc10a477aae2c197f702a401f4d66f52b1000ae55aefe58e166c1d5e095875",
+    "authentication.json": "b502389e92191d37d3c29c80d3cf8617ca03b97cb8263592894d48852bfc3e8f",
+    "failed.json": "a3b1fd65cb2d7c829c2e01dabfe5dcba222e9b9e803e3303f939958cc99bfe40",
+    "manifest.json": "8f31a113cdf581054e94e4f0a4e8c6fbdbe7984d1c0eec57d348a91b8822f54b",
+    "seed643-prospective-controlled-mcts-attribution--attempt-0001.archive-manifest.json": "7247d73a183379857210b25b4b3ea85802f68c9255be267ceaa3b9f83adce20d",
+    "stderr.log": "184d5ef382c64f1d93e09e33670d65de19b09c260c5558a6525f4464072477e0",
+    "stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "schema": "seed643-failed-attempt-publication-v1",
+  "scientific_outputs_missing": [
+    "complete search records (search-records.jsonl remained empty)",
+    "network expansion evidence (network-expansions.jsonl remained empty)",
+    "simulation traces (simulation-traces.jsonl remained empty)",
+    "exact-label analysis (results.json)",
+    "execution receipt (execution-receipt.json)",
+    "independent scientific verification"
+  ],
+  "source_commit": "0bc8e5926e5f563e943797df5253f0a6831a046c"
+}

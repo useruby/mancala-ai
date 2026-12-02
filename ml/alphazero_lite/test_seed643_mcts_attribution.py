@@ -26,6 +26,7 @@ from ml.alphazero_lite.seed643_mcts_attribution import (
     analyze_search_records,
     materialize_model_bundle,
     run_one_search,
+    run_searches,
     authenticate_seed642_resource_receipt,
 )
 from ml.alphazero_lite.seed643_authorization import (
@@ -623,7 +624,7 @@ def test_actual_command_line_fixture_path_checks_conflicting_sources(
             "ml.alphazero_lite.seed643_mcts_attribution",
             "run",
             "--attempt-dir",
-            str(tmp_path / "attempt-0001"),
+            str(tmp_path / "attempt-0002"),
             "--synthetic-fixture",
         ],
         cwd=ROOT,
@@ -634,7 +635,25 @@ def test_actual_command_line_fixture_path_checks_conflicting_sources(
     receipt = json.loads(result.stdout)
     assert receipt["status"] == "passed"
     assert receipt["simulation_count_per_arm"] == 128
-    assert (tmp_path / "attempt-0001/synthetic-evidence.json").is_file()
+    assert (tmp_path / "attempt-0002/synthetic-evidence.json").is_file()
+    evidence = json.loads(
+        (tmp_path / "attempt-0002/synthetic-evidence.json").read_bytes()
+    )
+    assert evidence["independent_stream_verification"]["search_groups"] == 3
+    assert (
+        evidence["independent_stream_verification"]["simulations_reconstructed"] == 384
+    )
+    for name in (
+        "search-records.jsonl",
+        "network-expansions.jsonl",
+        "simulation-traces.jsonl",
+    ):
+        assert (tmp_path / "attempt-0002" / name).stat().st_size > 0
+    analysis = json.loads(
+        (tmp_path / "attempt-0002/synthetic-analysis.json").read_bytes()
+    )
+    assert analysis["exact_labels_loaded_after_search"] is True
+    assert analysis["search_streams_independently_verified"] is True
 
 
 def test_registered_finite_cohort_primary_threshold_is_joint() -> None:
@@ -920,38 +939,58 @@ def test_streaming_selection_replay_reconstructs_and_rejects_trace_corruption(
     state_id = hashlib.sha256(
         json.dumps(state, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
-    row, expansions = run_one_search(state, state_id, "C", models)
-    simulation_traces = row.pop("_simulation_trace")
-    row["simulation_trace_count"] = len(simulation_traces)
+    state_rows = [
+        {
+            "state_id": state_id,
+            "state": state,
+            "population_index": 0,
+            "active_pit_stones": 48,
+        }
+    ]
+    with benchmark._open_search_evidence_streams(tmp_path) as streams:
+        run_searches(
+            state_rows,
+            models,
+            record_stream=streams[0],
+            expansion_stream=streams[1],
+            simulation_stream=streams[2],
+            expected_state_count=1,
+        )
+    search_path = tmp_path / "search-records.jsonl"
     expansion_path = tmp_path / "network-expansions.jsonl"
     simulation_path = tmp_path / "simulation-traces.jsonl"
-    expansion_path.write_text(
-        "".join(
-            json.dumps({"state_id": state_id, "arm": "C", **event}) + "\n"
-            for event in expansions
-        )
-    )
-    simulation_path.write_text(
-        "".join(
-            json.dumps({"state_id": state_id, "arm": "C", **event}) + "\n"
-            for event in simulation_traces
-        )
+    search_records = [
+        json.loads(line)
+        for line in search_path.read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(search_records) == 3
+    assert all(
+        path.stat().st_size > 0
+        for path in (search_path, expansion_path, simulation_path)
     )
     verified = verify_search_evidence_files(
-        [row], expansion_path, simulation_path, models
+        search_records, expansion_path, simulation_path, models
     )
-    assert verified["simulations_reconstructed"] == 128
-    damaged = dict(simulation_traces[0])
-    damaged["backed_up_value"] = damaged["backed_up_value"] + 0.1
-    simulation_traces[0] = damaged
+    assert verified["simulations_reconstructed"] == 3 * benchmark.SIMULATIONS
+    with pytest.raises(FileExistsError):
+        with benchmark._open_search_evidence_streams(tmp_path):
+            pass
+    simulation_records = [
+        json.loads(line)
+        for line in simulation_path.read_text(encoding="utf-8").splitlines()
+    ]
+    simulation_records[0]["backed_up_value"] += 0.1
     simulation_path.write_text(
         "".join(
-            json.dumps({"state_id": state_id, "arm": "C", **event}) + "\n"
-            for event in simulation_traces
-        )
+            json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n"
+            for row in simulation_records
+        ),
+        encoding="utf-8",
     )
     with pytest.raises(ValueError, match="backup_mismatch"):
-        verify_search_evidence_files([row], expansion_path, simulation_path, models)
+        verify_search_evidence_files(
+            search_records, expansion_path, simulation_path, models
+        )
 
 
 def test_independent_reconstruction_reproduces_aggregate_and_bootstrap() -> None:

@@ -2336,7 +2336,7 @@ def verify_attempt_physical(
     result = {
         "schema": "seed643-independent-verification-v1",
         "experiment_id": EXPERIMENT_ID,
-        "attempt_id": "attempt-0001",
+        "attempt_id": attempt_dir.name,
         "status": "passed",
         "physical_copy_root": str(physical_copy_root.resolve()),
         "copied_input_count": len(copied),

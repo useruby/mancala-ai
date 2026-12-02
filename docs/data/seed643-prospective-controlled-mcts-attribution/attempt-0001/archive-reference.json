@@ -1,0 +1,13 @@
+{
+  "archive_manifest_path": "/home/alex/mancala-ai-experiment-archives/seed643-prospective-controlled-mcts-attribution--attempt-0001.archive-manifest.json",
+  "archive_manifest_sha256": "7247d73a183379857210b25b4b3ea85802f68c9255be267ceaa3b9f83adce20d",
+  "archive_path": "/home/alex/mancala-ai-experiment-archives/seed643-prospective-controlled-mcts-attribution--attempt-0001.tar.zst",
+  "archive_sha256": "1d93eb8bcceb0920558851a24f04866618bf79437d72c1a4e8ecf09cb09dc151",
+  "attempt_id": "attempt-0001",
+  "attempt_manifest_sha256": "8f31a113cdf581054e94e4f0a4e8c6fbdbe7984d1c0eec57d348a91b8822f54b",
+  "experiment_id": "seed643-prospective-controlled-mcts-attribution",
+  "required_artifact_inventory_sha256": "7adc3cbfe2a3477f5874ca2229c761ef6179172cbf2a6913b1ef5202562bb989",
+  "schema": "mancala-experiment-archive-reference-v1",
+  "source_commit": "0bc8e5926e5f563e943797df5253f0a6831a046c",
+  "verified": true
+}

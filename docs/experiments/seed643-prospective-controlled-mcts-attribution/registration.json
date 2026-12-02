@@ -9,7 +9,10 @@
     "C-minus-A is key secondary; opening-cluster bootstrap intervals are descriptive stability only.",
     "Report exploratory correction/preservation of Seed 642 raw-policy regressions without state selection.",
     "Independently replay all per-simulation PUCT selection paths and backups from physical-copy expansion and selection traces; reconstruct every root visit/Q/action including extra-turn perspective without running additional simulations.",
-    "Synthetic fixtures exercise actual CLI, common lifecycle, owner authorization, independent routing/selection reconstruction and safeguards; no production search before owner merge."
+    "Preserve and publish failed attempt-0001 with its exact manifest and failed receipt, verified 15-member archive, sidecar, authenticated publication inventory, missing-output ledger, and no scientific conclusion.",
+    "The corrected attempt-0002 production stream path exclusively creates all three UTF-8 JSONL evidence files; synthetic production-path tests persist and independently verify search records, network expansions, and simulation traces together.",
+    "Synthetic fixtures exercise the actual CLI and common lifecycle, owner authorization, independent routing/selection reconstruction, post-search-only label loading, analysis serialization, and safeguards; no production search before owner merge.",
+    "Exactly one corrected attempt-0002 is authorized. Any failure terminates the study without a retry or additional workload."
   ],
   "artifact_retention_class": "Git report, registration, code and synthetic evidence plus verified archive of complete search traces, per-expansion routing evidence, outputs, and independent reconstruction.",
   "authorization_reference": null,
@@ -20,6 +23,27 @@
     "lookup": "explicit_pull_number_direct_github_endpoint",
     "execution_commit": "corrective_pr_owner_merge_commit",
     "rationale": "PR #652 is owner-merged, but GitHub's commit-to-PR association endpoint returned no association for its merge commit. The corrected entry point accepts the corrective PR number solely as a lookup parameter and independently validates PR metadata, Git ancestry, inclusion of this amendment, the exact registration blob and digest, and registered protocol hashes. PR #652 and its merge commit remain historical evidence; execution is bound only to the exact owner-merged corrective PR commit."
+  },
+  "corrective_attempt_authorization": {
+    "schema": "seed643-single-corrective-attempt-v1",
+    "failed_attempt_id": "attempt-0001",
+    "authorized_attempt_ids": ["attempt-0002"],
+    "maximum_corrected_attempts": 1,
+    "reason": "Implementation error: JSONL streams were opened in binary mode while production search wrote text.",
+    "failure_evidence": {
+      "source_commit": "0bc8e5926e5f563e943797df5253f0a6831a046c",
+      "manifest_path": "docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0001/manifest.json",
+      "manifest_sha256": "8f31a113cdf581054e94e4f0a4e8c6fbdbe7984d1c0eec57d348a91b8822f54b",
+      "failed_receipt_path": "docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0001/failed.json",
+      "failed_receipt_sha256": "a3b1fd65cb2d7c829c2e01dabfe5dcba222e9b9e803e3303f939958cc99bfe40",
+      "archive_path": "/home/alex/mancala-ai-experiment-archives/seed643-prospective-controlled-mcts-attribution--attempt-0001.tar.zst",
+      "archive_sha256": "1d93eb8bcceb0920558851a24f04866618bf79437d72c1a4e8ecf09cb09dc151",
+      "archive_manifest_path": "/home/alex/mancala-ai-experiment-archives/seed643-prospective-controlled-mcts-attribution--attempt-0001.archive-manifest.json",
+      "archive_manifest_sha256": "7247d73a183379857210b25b4b3ea85802f68c9255be267ceaa3b9f83adce20d",
+      "archive_member_count": 15,
+      "archive_member_inventory_sha256": "7adc3cbfe2a3477f5874ca2229c761ef6179172cbf2a6913b1ef5202562bb989"
+    },
+    "execution_authorization": "Only attempt-0002 may be frozen and executed, after this amendment is merged by useruby. Bind to the exact corrective owner-merge commit using the registered direct pull-request-number authorization mechanism. No further retries or workloads are authorized."
   },
   "base_commit": "58f2b3f53844fe6b1a1cc7e501a54c09ea7e7d34",
   "branch": "experiment/seed643-prospective-controlled-mcts-attribution",
@@ -56,7 +80,7 @@
       "publication_manifest": "docs/data/seed642-prospective-raw-policy-exact-quality-diagnostic/attempt-0001/publication-manifest.json"
     }
   },
-  "execution_scope": "Pre-merge synthetic CLI/search regressions only. After owner merge, exactly 512 states \u00d7 three unique arms \u00d7 128 simulations; no extra states/arms, oracle/search-information leakage, training, arena evaluation, candidate promotion, or population changes.",
+  "execution_scope": "Pre-merge synthetic CLI/search regressions and publication of failed attempt-0001 only. After this amendment is owner-merged, authorize exactly one corrected attempt-0002: exactly 512 states × three unique arms × 128 simulations; no extra states/arms, oracle/search-information leakage, training, arena evaluation, candidate promotion, population changes, or any subsequent retry/workload.",
   "experiment_id": "seed643-prospective-controlled-mcts-attribution",
   "experiment_type": "prospective_benchmark",
   "exposure_classification": "known-exposure-screened; inherited P-E4 exposure unresolved",
@@ -75,6 +99,10 @@
     "/home/alex/Mancala/ai/docs/data/seed642-prospective-raw-policy-exact-quality-diagnostic/attempt-0001": "486a389d86a7a0262d540fe7e4af57a8c1ea6a083a597bef49be20e86cad8a57",
     "/home/alex/Mancala/ai/docs/data/seed642-prospective-raw-policy-exact-quality-diagnostic/attempt-0001/independent-verification.json": "3c76b90428028db26cc112e5e12e763e1b4c8631d8a77eb4e3dbf1428c758151",
     "/home/alex/Mancala/ai/docs/data/seed642-prospective-raw-policy-exact-quality-diagnostic/attempt-0001/results.json": "4e166fb0209f155f02c6c24525b9d772dcc53156e1a0611077582e28c2fca3d4",
+    "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0001/manifest.json": "8f31a113cdf581054e94e4f0a4e8c6fbdbe7984d1c0eec57d348a91b8822f54b",
+    "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0001/failed.json": "a3b1fd65cb2d7c829c2e01dabfe5dcba222e9b9e803e3303f939958cc99bfe40",
+    "/home/alex/mancala-ai-experiment-archives/seed643-prospective-controlled-mcts-attribution--attempt-0001.tar.zst": "1d93eb8bcceb0920558851a24f04866618bf79437d72c1a4e8ecf09cb09dc151",
+    "/home/alex/mancala-ai-experiment-archives/seed643-prospective-controlled-mcts-attribution--attempt-0001.archive-manifest.json": "7247d73a183379857210b25b4b3ea85802f68c9255be267ceaa3b9f83adce20d",
     "/home/alex/mancala-ai-experiment-archives/seed642-prospective-raw-policy-exact-quality-diagnostic--attempt-0001.tar.zst": "73ce7f1aa0dcc80f441a1d82bd1f49ed02a377771c7655f732590dece0dd6c0b",
     "/home/alex/mancala-ai-experiment-archives/seed642-prospective-raw-policy-exact-quality-diagnostic--attempt-0001.archive-manifest.json": "ad606670e9e6d328cfbb2ef43af48f5bf0c9821f52f5d34396debbc777c33d53",
     "/home/alex/Mancala/ai/docs/experiment-execution-protocol.md": "69a77cdc24e2828f92d8d9eb96c75f619aa594240910c1684835fc1245519d6b",
@@ -184,7 +212,7 @@
   "stop_conditions": [
     "Stop on any accepted artifact/authentication, cohort identity, search semantics, source routing, label isolation, independent reconstruction, count, or resource mismatch.",
     "No production search, oracle access, training, arena evaluation, candidate promotion, subset change, or outcome-based state selection before owner merge.",
-    "Preserve failed attempts; no automatic retries or frozen-parameter changes.",
+    "Preserve failed attempt-0001 unchanged. Only the single corrected attempt-0002 explicitly authorized by this amendment may execute; no automatic retries, additional attempts, or frozen-parameter changes are authorized.",
     "Stop before registration publication if runtime/dependency identities or realistic resource bounds are not established and synthetically exercised."
   ]
 }

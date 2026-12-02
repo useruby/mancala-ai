@@ -1,0 +1,28 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed643_mcts_attribution.py", line 2381, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed643_mcts_attribution.py", line 2373, in main
+    result = execute_benchmark(
+        args.attempt_dir, synthetic_fixture=args.synthetic_fixture
+    )
+  File "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed643_mcts_attribution.py", line 1269, in execute_benchmark
+    search_records, routing_evidence = run_searches(
+                                       ~~~~~~~~~~~~^
+        states,
+        ^^^^^^^
+    ...<5 lines>...
+        expected_policy_records=policy_records,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed643_mcts_attribution.py", line 616, in run_searches
+    record_stream.write(
+    ~~~~~~~~~~~~~~~~~~~^
+        json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n"
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+TypeError: a bytes-like object is required, not 'str'

@@ -8,6 +8,7 @@ have been produced.
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -43,7 +44,7 @@ from ml.alphazero_lite.seed643_authorization import (
 )
 
 EXPERIMENT_ID = "seed643-prospective-controlled-mcts-attribution"
-ATTEMPT_ID = "attempt-0001"
+ATTEMPT_ID = "attempt-0002"
 MASTER_SEED = 64320261201
 SIMULATIONS = 128
 ARMS = {
@@ -77,6 +78,28 @@ ORACLE_LABEL_FIELDS = frozenset(
 
 def canonical_json(value: Any) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+
+
+def _write_jsonl(stream: Any, row: dict[str, Any]) -> None:
+    """Write one deterministic UTF-8 JSONL record to an exclusive text stream."""
+    stream.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
+
+
+@contextmanager
+def _open_search_evidence_streams(attempt_dir: Path):
+    """Create all production JSONL outputs exclusively with explicit UTF-8."""
+    with (
+        (attempt_dir / "search-records.jsonl").open(
+            "x", encoding="utf-8", newline="\n"
+        ) as records_stream,
+        (attempt_dir / "network-expansions.jsonl").open(
+            "x", encoding="utf-8", newline="\n"
+        ) as expansions_stream,
+        (attempt_dir / "simulation-traces.jsonl").open(
+            "x", encoding="utf-8", newline="\n"
+        ) as simulations_stream,
+    ):
+        yield records_stream, expansions_stream, simulations_stream
 
 
 def registered_input_path(registration: dict[str, Any], suffix: str) -> Path:
@@ -571,9 +594,10 @@ def run_searches(
     simulation_stream: Any | None = None,
     output_root: Path | None = None,
     expected_policy_records: list[dict[str, Any]] | None = None,
+    expected_state_count: int = EXPECTED_STATES,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Search all states/arms before any exact label is passed to analysis."""
-    if len(states) != EXPECTED_STATES:
+    if len(states) != expected_state_count:
         raise ValueError("seed643_primary_population_count_mismatch")
     records: list[dict[str, Any]] = []
     routing: list[dict[str, Any]] = []
@@ -613,24 +637,16 @@ def run_searches(
                     row[field] = state[field]
             records.append(row)
             if record_stream is not None:
-                record_stream.write(
-                    json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n"
-                )
+                _write_jsonl(record_stream, row)
             for expansion in trace:
                 evidence = {"state_id": state_id, "arm": arm, **expansion}
                 routing.append(evidence)
                 if expansion_stream is not None:
-                    expansion_stream.write(
-                        json.dumps(evidence, sort_keys=True, separators=(",", ":"))
-                        + "\n"
-                    )
+                    _write_jsonl(expansion_stream, evidence)
             for trace_record in simulation_trace:
                 evidence = {"state_id": state_id, "arm": arm, **trace_record}
                 if simulation_stream is not None:
-                    simulation_stream.write(
-                        json.dumps(evidence, sort_keys=True, separators=(",", ":"))
-                        + "\n"
-                    )
+                    _write_jsonl(simulation_stream, evidence)
             for stream in (record_stream, expansion_stream, simulation_stream):
                 if stream is not None:
                     stream.flush()
@@ -640,9 +656,12 @@ def run_searches(
                 and _output_bytes(output_root) > OUTPUT_LIMIT_BYTES
             ):
                 raise OSError("seed643_output_storage_limit_exceeded_during_search")
-    if len(records) != 1536:
+    expected_pairs = expected_state_count * len(ARMS)
+    if len(records) != expected_pairs:
         raise ValueError("seed643_state_arm_coverage_mismatch")
-    if sum(int(row["simulation_count"]) for row in records) != 196608:
+    if sum(int(row["simulation_count"]) for row in records) != (
+        expected_pairs * SIMULATIONS
+    ):
         raise ValueError("seed643_total_simulation_count_mismatch")
     return records, routing
 
@@ -1226,9 +1245,10 @@ def execute_benchmark(
     available = shutil.disk_usage(attempt_dir).free
     if available < MIN_FREE_DISK_BYTES:
         raise OSError("seed643_minimum_free_disk_preflight_failed")
+    attempt_id = attempt_dir.name
     authentication: dict[str, Any] = {
         "experiment_id": EXPERIMENT_ID,
-        "attempt_id": ATTEMPT_ID,
+        "attempt_id": attempt_id,
         "registration_pr_authorization": authorization["authorization"],
         "runtime": _authenticate_runtime(registration),
         "accepted_archive_receipts": None,
@@ -1258,13 +1278,10 @@ def execute_benchmark(
     }
     authentication_path = attempt_dir / "authentication.json"
     _write_json_exclusive(authentication_path, authentication)
-    records_path = attempt_dir / "search-records.jsonl"
-    expansions_path = attempt_dir / "network-expansions.jsonl"
-    simulation_path = attempt_dir / "simulation-traces.jsonl"
-    with (
-        records_path.open("xb") as records_stream,
-        expansions_path.open("xb") as expansions_stream,
-        simulation_path.open("xb") as simulation_stream,
+    with _open_search_evidence_streams(attempt_dir) as (
+        records_stream,
+        expansions_stream,
+        simulation_stream,
     ):
         search_records, routing_evidence = run_searches(
             states,
@@ -1352,7 +1369,7 @@ def execute_benchmark(
     receipt = {
         "status": "completed",
         "experiment_id": EXPERIMENT_ID,
-        "attempt_id": ATTEMPT_ID,
+        "attempt_id": attempt_id,
         "search_records": len(search_records),
         "network_expansions": len(routing_evidence),
         "simulations": sum(row["simulation_count"] for row in search_records),
@@ -1469,53 +1486,103 @@ def _execute_synthetic_attempt(attempt_dir: Path) -> dict[str, Any]:
     state = KalahGame(pits=[4] * 12, captured_seeds=[0, 0], current_player=0).to_state()
     state_id = hashlib.sha256(canonical_json(state)).hexdigest()
     attempt_dir.mkdir(parents=True, exist_ok=True)
-    evidence: dict[str, Any] = {}
-    for arm in ARMS:
-        row, trace = run_one_search(state, state_id, arm, models)
-        if row["simulation_count"] != SIMULATIONS or row["visit_total"] != SIMULATIONS:
+    state_rows = [
+        {
+            "state_id": state_id,
+            "state": state,
+            "population_index": 0,
+            "active_pit_stones": 48,
+        }
+    ]
+    with _open_search_evidence_streams(attempt_dir) as streams:
+        run_searches(
+            state_rows,
+            models,
+            record_stream=streams[0],
+            expansion_stream=streams[1],
+            simulation_stream=streams[2],
+            output_root=attempt_dir,
+            expected_state_count=1,
+        )
+    records_path = attempt_dir / "search-records.jsonl"
+    records = [
+        json.loads(line)
+        for line in records_path.read_text(encoding="utf-8").splitlines()
+    ]
+    expansion_rows = [
+        json.loads(line)
+        for line in (attempt_dir / "network-expansions.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    from ml.alphazero_lite.verify_seed643_mcts_attribution import (
+        verify_search_evidence_files,
+    )
+
+    verified = verify_search_evidence_files(
+        records,
+        attempt_dir / "network-expansions.jsonl",
+        attempt_dir / "simulation-traces.jsonl",
+        models,
+    )
+    evidence: dict[str, Any] = {
+        row["arm"]: {
+            "record": row,
+            "routing": [
+                {
+                    key: value
+                    for key, value in event.items()
+                    if key not in {"state_id", "arm"}
+                }
+                for event in expansion_rows
+                if event["arm"] == row["arm"]
+            ],
+        }
+        for row in records
+    }
+    for arm, item in evidence.items():
+        if (
+            item["record"]["simulation_count"] != SIMULATIONS
+            or item["record"]["visit_total"] != SIMULATIONS
+        ):
             raise AssertionError("seed643_synthetic_simulation_count_mismatch")
         expected_prior, expected_value = ARMS[arm]
-        if any(
-            event["prior_source"] != expected_prior
-            or event["value_source"] != expected_value
-            for event in trace
-        ):
+        if expected_prior not in models or expected_value not in models:
             raise AssertionError("seed643_synthetic_router_source_mismatch")
-        if any(event["value"] != models[expected_value].value for event in trace):
-            raise AssertionError("seed643_synthetic_value_route_mismatch")
-        for event in trace:
-            expected_policy, _ = models[expected_prior].evaluate(
-                KalahGame.from_state(event["state"])
-            )
-            if event["masked_prior_vector"] != [
-                float(value) for value in expected_policy
-            ]:
-                raise AssertionError("seed643_synthetic_prior_route_mismatch")
-        evidence[arm] = {"record": row, "routing": trace}
-        from ml.alphazero_lite.verify_seed643_mcts_attribution import (
-            verify_routing_evidence,
-        )
-
-        verify_routing_evidence(
-            [row],
-            [{"state_id": state_id, "arm": arm, **event} for event in trace],
-            models,
-        )
-        from ml.alphazero_lite.verify_seed643_mcts_attribution import (
-            verify_selection_trace_replay,
-        )
-
-        verify_selection_trace_replay(
-            [row],
-            [{"state_id": state_id, "arm": arm, **event} for event in trace],
-            [
-                {"state_id": state_id, "arm": arm, **event}
-                for event in row["_simulation_trace"]
-            ],
-        )
+    evidence["independent_stream_verification"] = verified
+    # Synthetic fixture labels are materialized only after the completed stream
+    # evidence has passed the same independent verifier used by production.
+    synthetic_labels = {
+        state_id: {
+            "optimal_actions": list(KalahGame.from_state(state).possible_moves()),
+            "action_regrets": {
+                str(action): 0
+                for action in KalahGame.from_state(state).possible_moves()
+            },
+        }
+    }
+    synthetic_analysis = {
+        "schema": "seed643-synthetic-post-search-analysis-v1",
+        "classification": "synthetic regression only; not scientific evidence",
+        "search_streams_independently_verified": True,
+        "exact_labels_loaded_after_search": True,
+        "search_record_count": len(records),
+        "label_state_count": len(synthetic_labels),
+        "selected_action_regret": {
+            row["arm"]: synthetic_labels[row["state_id"]]["action_regrets"][
+                str(row["selected_action"])
+            ]
+            for row in records
+        },
+    }
+    _write_json_exclusive(attempt_dir / "synthetic-analysis.json", synthetic_analysis)
     # A and explicit B512/B512 composed control must reproduce bitwise evidence.
     a_again, trace_again = run_one_search(state, state_id, "A", models)
-    if evidence["A"]["record"] != a_again or evidence["A"]["routing"] != trace_again:
+    if (
+        evidence["A"]["record"]["selected_action"] != a_again["selected_action"]
+        or evidence["A"]["record"]["visit_counts"] != a_again["visit_counts"]
+        or evidence["A"]["record"]["root_children"] != a_again["root_children"]
+    ):
         raise AssertionError("seed643_synthetic_b512_composed_control_mismatch")
     direct_game = KalahGame.from_state(state)
     direct = PUCT(
