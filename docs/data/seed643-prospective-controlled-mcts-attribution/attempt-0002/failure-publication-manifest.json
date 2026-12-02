@@ -1,0 +1,74 @@
+{
+  "archive_verification": {
+    "archive_manifest_sha256": "e6bc60ae64eac513f80c558b7eecc6b9911289e60e864533879208e93659deee",
+    "archive_sha256": "30b41a0a1bfaa7b2379585f902683478534ea141b135f666f68c4082bc03c041",
+    "files_verified": 15,
+    "required_artifact_inventory_sha256": "cef10b309ba141456df0a99a9642403771b6c07dcfe2d69a57bf2e7ffb1cc90e",
+    "verified": true
+  },
+  "attempt_id": "attempt-0002",
+  "experiment_id": "seed643-prospective-controlled-mcts-attribution",
+  "lifecycle_verification": {
+    "attempt_id": "attempt-0002",
+    "experiment_id": "seed643-prospective-controlled-mcts-attribution",
+    "input_artifact_mismatches": [],
+    "input_artifacts_verified": true,
+    "integrity_verified": true,
+    "manifest_sha256": "e548eca16b3cccccf67a311760e83d8ac144890bde8f126c90a5608897cd61b7",
+    "outputs_verified": 0,
+    "status": "failed",
+    "verified": true
+  },
+  "publication_files": [
+    {
+      "path": "archive-reference.json",
+      "sha256": "6dfefd345dc52864e3018fa47e708300112b0624087eef5d68f90d1a2f93de50",
+      "size_bytes": 922
+    },
+    {
+      "path": "authentication.json",
+      "sha256": "c3d39dfdddb3d1bcddb446457018ca8d14010bf942a1d3a0e55f679d8e9aad26",
+      "size_bytes": 91411
+    },
+    {
+      "path": "failed.json",
+      "sha256": "0b39cd501aa7eaf451839d75a6d9558950493618a4991d719193edad268fb30c",
+      "size_bytes": 1369
+    },
+    {
+      "path": "failure-results.md",
+      "sha256": "1149b741d179b71700011f7e91563b2fb2b03b9a3a24ff2a3b3da960bd1ac2a2",
+      "size_bytes": 3436
+    },
+    {
+      "path": "manifest.json",
+      "sha256": "e548eca16b3cccccf67a311760e83d8ac144890bde8f126c90a5608897cd61b7",
+      "size_bytes": 16911
+    },
+    {
+      "path": "seed643-prospective-controlled-mcts-attribution--attempt-0002.archive-manifest.json",
+      "sha256": "e6bc60ae64eac513f80c558b7eecc6b9911289e60e864533879208e93659deee",
+      "size_bytes": 3583
+    },
+    {
+      "path": "started.json",
+      "sha256": "14c68600f80e2340a386b02a7aab6dd076bbd1c8acb9da5227f8f0b33d1ebf83",
+      "size_bytes": 91
+    },
+    {
+      "path": "stderr.log",
+      "sha256": "9968fbdd2a17f4a87d25b87f21d407376bcf70f4fd1dce9ae8e08ff383d29bf7",
+      "size_bytes": 1720
+    },
+    {
+      "path": "stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    }
+  ],
+  "schema": "seed643-attempt-failure-publication-v1",
+  "scientific_verification": {
+    "reason": "independent verifier requires a completed terminal and successful results artifacts; no scientific conclusion is available",
+    "status": "not_completed_failed_terminal"
+  }
+}
