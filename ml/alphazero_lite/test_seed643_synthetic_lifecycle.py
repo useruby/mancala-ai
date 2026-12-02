@@ -153,6 +153,28 @@ def test_registration_authorization_requires_owner_merge_and_bound_protocols(
         authorization.authorize_execution(destination, mismatched_merge, 6999)
 
 
+def test_registration_authorizes_only_attempt_0002_bound_to_failed_attempt() -> None:
+    registration = json.loads(REGISTRATION.read_bytes())
+    authorization.validate_registration(registration)
+    amendment = registration["corrective_attempt_authorization"]
+    assert amendment["authorized_attempt_ids"] == ["attempt-0002"]
+    assert amendment["maximum_corrected_attempts"] == 1
+    assert amendment["failure_evidence"]["manifest_sha256"] == (
+        "8f31a113cdf581054e94e4f0a4e8c6fbdbe7984d1c0eec57d348a91b8822f54b"
+    )
+    assert amendment["failure_evidence"]["failed_receipt_sha256"] == (
+        "a3b1fd65cb2d7c829c2e01dabfe5dcba222e9b9e803e3303f939958cc99bfe40"
+    )
+    for unauthorized in (
+        {**amendment, "authorized_attempt_ids": ["attempt-0001", "attempt-0002"]},
+        {**amendment, "maximum_corrected_attempts": 2},
+    ):
+        changed = dict(registration)
+        changed["corrective_attempt_authorization"] = unauthorized
+        with pytest.raises(PermissionError, match="scope_or_budget_invalid"):
+            authorization.validate_registration(changed)
+
+
 def test_seed642_owner_merged_results_publication_is_bound_to_git_and_api(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -323,7 +345,7 @@ def test_domain_freeze_binds_authorized_seed643_search_contract(
         },
     )
     spec = authorization.prepare_freeze_spec(worktree, 6998)
-    assert spec["attempt_id"] == "attempt-0001"
+    assert spec["attempt_id"] == "attempt-0002"
     assert (
         spec["configuration"]["registration_pr_authorization"]["merge_commit"] == merge
     )
@@ -376,10 +398,10 @@ def test_common_lifecycle_invokes_seed643_registered_cli_with_synthetic_data(
         "docs/experiments/seed643-cli-lifecycle-test/registration.json",
     )
     _git(worktree, "commit", "-m", "register synthetic CLI fixture")
-    attempt = worktree / ".experiment/runtime/attempts/attempt-0001"
+    attempt = worktree / ".experiment/runtime/attempts/attempt-0002"
     freeze = experiment_lifecycle.freeze_attempt(
         worktree,
-        attempt_id="attempt-0001",
+        attempt_id="attempt-0002",
         command=[
             sys.executable,
             "-m",
@@ -396,11 +418,17 @@ def test_common_lifecycle_invokes_seed643_registered_cli_with_synthetic_data(
         expected_runtime_seconds=120,
         wall_time_limit_seconds=600,
         minimum_free_disk_bytes=0,
-        outputs=["synthetic-evidence.json"],
+        outputs=[
+            "synthetic-evidence.json",
+            "synthetic-analysis.json",
+            "search-records.jsonl",
+            "network-expansions.jsonl",
+            "simulation-traces.jsonl",
+        ],
         input_artifacts={str(source): experiment_lifecycle.artifact_sha256(source)},
         random_seeds=[1],
         additional_resource_limits={"cpu_time_seconds": 600},
-        publication_outputs=["synthetic-evidence.json"],
+        publication_outputs=["synthetic-evidence.json", "synthetic-analysis.json"],
         environment={
             "PYTHONPATH": str(PROJECT_ROOT),
             "PYTHONHASHSEED": "0",
@@ -418,5 +446,12 @@ def test_common_lifecycle_invokes_seed643_registered_cli_with_synthetic_data(
     )
     evidence = json.loads((freeze / "synthetic-evidence.json").read_bytes())
     assert terminal["status"] == "completed"
-    assert set(evidence) == {"A", "B", "C"}
-    assert all(evidence[arm]["record"]["simulation_count"] == 128 for arm in evidence)
+    assert set(evidence) == {"A", "B", "C", "independent_stream_verification"}
+    assert (
+        evidence["independent_stream_verification"]["simulations_reconstructed"] == 384
+    )
+    assert all(evidence[arm]["record"]["simulation_count"] == 128 for arm in "ABC")
+    analysis = json.loads((freeze / "synthetic-analysis.json").read_bytes())
+    assert analysis["exact_labels_loaded_after_search"] is True
+    assert analysis["search_streams_independently_verified"] is True
+    assert analysis["classification"].startswith("synthetic regression only")

@@ -29,7 +29,7 @@ from ml.alphazero_lite.seed641_authorization import (
 
 EXPERIMENT_ID = "seed643-prospective-controlled-mcts-attribution"
 REGISTRATION_PATH = f"docs/experiments/{EXPERIMENT_ID}/registration.json"
-ATTEMPT_ID = "attempt-0001"
+ATTEMPT_ID = "attempt-0002"
 EXPECTED_BIN_COUNTS = {"17": 103, "18": 103, "19": 102, "20": 102, "21": 102}
 EXPECTED_MODELS = {
     "B512": "bd181ef6c9ea99902d0a02bec1fa30b7b73c0827f5a38b06e839d1ab3375824c",
@@ -64,6 +64,27 @@ AUTHORIZATION_CORRECTION = {
     "lookup": "explicit_pull_number_direct_github_endpoint",
     "execution_commit": "corrective_pr_owner_merge_commit",
     "rationale": "PR #652 is owner-merged, but GitHub's commit-to-PR association endpoint returned no association for its merge commit. The corrected entry point accepts the corrective PR number solely as a lookup parameter and independently validates PR metadata, Git ancestry, inclusion of this amendment, the exact registration blob and digest, and registered protocol hashes. PR #652 and its merge commit remain historical evidence; execution is bound only to the exact owner-merged corrective PR commit.",
+}
+CORRECTIVE_ATTEMPT_AUTHORIZATION = {
+    "schema": "seed643-single-corrective-attempt-v1",
+    "failed_attempt_id": "attempt-0001",
+    "authorized_attempt_ids": ["attempt-0002"],
+    "maximum_corrected_attempts": 1,
+    "reason": "Implementation error: JSONL streams were opened in binary mode while production search wrote text.",
+    "failure_evidence": {
+        "source_commit": "0bc8e5926e5f563e943797df5253f0a6831a046c",
+        "manifest_path": "docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0001/manifest.json",
+        "manifest_sha256": "8f31a113cdf581054e94e4f0a4e8c6fbdbe7984d1c0eec57d348a91b8822f54b",
+        "failed_receipt_path": "docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0001/failed.json",
+        "failed_receipt_sha256": "a3b1fd65cb2d7c829c2e01dabfe5dcba222e9b9e803e3303f939958cc99bfe40",
+        "archive_path": "/home/alex/mancala-ai-experiment-archives/seed643-prospective-controlled-mcts-attribution--attempt-0001.tar.zst",
+        "archive_sha256": "1d93eb8bcceb0920558851a24f04866618bf79437d72c1a4e8ecf09cb09dc151",
+        "archive_manifest_path": "/home/alex/mancala-ai-experiment-archives/seed643-prospective-controlled-mcts-attribution--attempt-0001.archive-manifest.json",
+        "archive_manifest_sha256": "7247d73a183379857210b25b4b3ea85802f68c9255be267ceaa3b9f83adce20d",
+        "archive_member_count": 15,
+        "archive_member_inventory_sha256": "7adc3cbfe2a3477f5874ca2229c761ef6179172cbf2a6913b1ef5202562bb989",
+    },
+    "execution_authorization": "Only attempt-0002 may be frozen and executed, after this amendment is merged by useruby. Bind to the exact corrective owner-merge commit using the registered direct pull-request-number authorization mechanism. No further retries or workloads are authorized.",
 }
 SEED642_PUBLICATION_FILES = {
     "archive-reference.json",
@@ -138,6 +159,8 @@ def validate_registration(registration: dict[str, Any]) -> None:
         != PROJECT_OWNER
         or not registration.get("input_artifacts")
         or registration.get("authorization_correction") != AUTHORIZATION_CORRECTION
+        or registration.get("corrective_attempt_authorization")
+        != CORRECTIVE_ATTEMPT_AUTHORIZATION
     ):
         raise PermissionError("seed643_registration_scope_or_budget_invalid")
     scope = registration.get("execution_scope", "").lower()
@@ -208,6 +231,18 @@ def _validate_registered_inputs(registration: dict[str, Any]) -> None:
     for raw, expected in registration["input_artifacts"].items():
         if lifecycle.artifact_sha256(Path(raw)) != expected:
             raise PermissionError(f"seed643_input_artifact_hash_mismatch:{raw}")
+    failure = registration["corrective_attempt_authorization"]["failure_evidence"]
+    archive_verification = lifecycle.verify_archive(
+        Path(failure["archive_path"]), Path(failure["archive_manifest_path"])
+    )
+    if (
+        archive_verification.get("attempt_id") != "attempt-0001"
+        or archive_verification.get("manifest_sha256") != failure["manifest_sha256"]
+        or archive_verification.get("required_artifact_inventory_sha256")
+        != failure["archive_member_inventory_sha256"]
+        or archive_verification.get("archive_sha256") != failure["archive_sha256"]
+    ):
+        raise PermissionError("seed643_failed_attempt_archive_binding_mismatch")
 
 
 def _hardware_identity() -> dict[str, Any]:
