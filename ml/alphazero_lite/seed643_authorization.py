@@ -57,6 +57,14 @@ EXPECTED_PROTOCOL_DOCS = {
     "docs/seed623-631-execution-contract-amendment.md",
     "docs/seed623-prospective-exact-quality-benchmark.md",
 }
+AUTHORIZATION_CORRECTION = {
+    "schema": "seed643-direct-pr-authorization-v1",
+    "historical_registration_pr": 652,
+    "historical_merge_commit": "5497500133b6c6ab23d23fdd104006327891e07a",
+    "lookup": "explicit_pull_number_direct_github_endpoint",
+    "execution_commit": "corrective_pr_owner_merge_commit",
+    "rationale": "PR #652 is owner-merged, but GitHub's commit-to-PR association endpoint returned no association for its merge commit. The corrected entry point accepts the corrective PR number solely as a lookup parameter and independently validates PR metadata, Git ancestry, inclusion of this amendment, the exact registration blob and digest, and registered protocol hashes. PR #652 and its merge commit remain historical evidence; execution is bound only to the exact owner-merged corrective PR commit.",
+}
 SEED642_PUBLICATION_FILES = {
     "archive-reference.json",
     "completed.json",
@@ -129,6 +137,7 @@ def validate_registration(registration: dict[str, Any]) -> None:
         .get("merged_by")
         != PROJECT_OWNER
         or not registration.get("input_artifacts")
+        or registration.get("authorization_correction") != AUTHORIZATION_CORRECTION
     ):
         raise PermissionError("seed643_registration_scope_or_budget_invalid")
     scope = registration.get("execution_scope", "").lower()
@@ -137,8 +146,12 @@ def validate_registration(registration: dict[str, Any]) -> None:
         raise PermissionError("seed643_execution_scope_missing_exclusions")
 
 
-def authorize_execution(registration_path: Path, source_commit: str) -> dict[str, Any]:
-    """Require the unique owner-merged registration PR as the frozen source."""
+def authorize_execution(
+    registration_path: Path, source_commit: str, pull_number: int
+) -> dict[str, Any]:
+    """Authenticate the explicitly selected PR directly; its number is not approval."""
+    if type(pull_number) is not int or pull_number <= 0:
+        raise PermissionError("seed643_registration_pr_number_invalid")
     if registration_path.is_symlink() or not registration_path.is_file():
         raise PermissionError("seed643_registration_file_invalid")
     raw = registration_path.read_bytes()
@@ -149,55 +162,46 @@ def authorize_execution(registration_path: Path, source_commit: str) -> dict[str
         raise PermissionError("seed643_registration_path_invalid")
     if _git_bytes(root, "show", f"{source_commit}:{REGISTRATION_PATH}") != raw:
         raise PermissionError("seed643_registration_blob_mismatch")
-    accepted: list[dict[str, Any]] = []
-    for association in _github_json(
-        f"repos/{REPOSITORY}/commits/{source_commit}/pulls"
+    pull = _github_json(f"repos/{REPOSITORY}/pulls/{pull_number}")
+    base = pull.get("base", {})
+    head = pull.get("head", {})
+    base_sha = base.get("sha")
+    head_sha = head.get("sha")
+    if (
+        pull.get("number") != pull_number
+        or pull.get("state") != "closed"
+        or not pull.get("merged_at")
+        or pull.get("merged_by", {}).get("login") != PROJECT_OWNER
+        or pull.get("merge_commit_sha") != source_commit
+        or base.get("ref") != "main"
+        or base.get("repo", {}).get("full_name") != REPOSITORY
+        or not isinstance(base_sha, str)
+        or not isinstance(head_sha, str)
+        or _git(root, "rev-parse", "--verify", f"{base_sha}^{{commit}}") != base_sha
+        or _git(root, "rev-parse", "--verify", f"{head_sha}^{{commit}}") != head_sha
+        or not _is_ancestor(root, base_sha, source_commit)
+        or not _is_ancestor(root, head_sha, source_commit)
     ):
-        number = association.get("number")
-        if type(number) is not int:
-            continue
-        pull = _github_json(f"repos/{REPOSITORY}/pulls/{number}")
-        base = pull.get("base", {})
-        base_sha = base.get("sha")
-        head_sha = pull.get("head", {}).get("sha")
-        if (
-            pull.get("state") != "closed"
-            or not pull.get("merged_at")
-            or pull.get("merged_by", {}).get("login") != PROJECT_OWNER
-            or pull.get("merge_commit_sha") != source_commit
-            or base.get("ref") != "main"
-            or base.get("repo", {}).get("full_name") != REPOSITORY
-            or not isinstance(base_sha, str)
-            or not isinstance(head_sha, str)
-            or _git(root, "rev-parse", "--verify", f"{base_sha}^{{commit}}") != base_sha
-            or not _is_ancestor(root, base_sha, source_commit)
-            or not _is_ancestor(root, head_sha, source_commit)
-        ):
-            continue
-        files = _github_json(f"repos/{REPOSITORY}/pulls/{number}/files?per_page=100")
-        if not any(row.get("filename") == REGISTRATION_PATH for row in files):
-            continue
-        for relative, expected in registration["protocol_documents"].items():
-            if Path(relative).is_absolute() or ".." in Path(relative).parts:
-                raise PermissionError("seed643_protocol_path_invalid")
-            blob = _git_bytes(root, "show", f"{source_commit}:{relative}")
-            if hashlib.sha256(blob).hexdigest() != expected:
-                raise PermissionError(f"seed643_protocol_hash_mismatch:{relative}")
-        accepted.append(
-            {
-                "pull_number": number,
-                "pr_url": pull.get("html_url"),
-                "merge_commit": source_commit,
-                "merged_at": pull["merged_at"],
-                "merged_by": PROJECT_OWNER,
-                "registration_sha256": hashlib.sha256(raw).hexdigest(),
-                "registration_path": REGISTRATION_PATH,
-                "source_tree": _git(root, "rev-parse", f"{source_commit}^{{tree}}"),
-            }
-        )
-    if len(accepted) != 1:
-        raise PermissionError("seed643_unique_owner_merged_registration_required")
-    return accepted[0]
+        raise PermissionError("seed643_registration_pr_metadata_invalid")
+    files = _github_json(f"repos/{REPOSITORY}/pulls/{pull_number}/files?per_page=100")
+    if not any(row.get("filename") == REGISTRATION_PATH for row in files):
+        raise PermissionError("seed643_registration_amendment_missing_from_pr")
+    for relative, expected in registration["protocol_documents"].items():
+        if Path(relative).is_absolute() or ".." in Path(relative).parts:
+            raise PermissionError("seed643_protocol_path_invalid")
+        blob = _git_bytes(root, "show", f"{source_commit}:{relative}")
+        if hashlib.sha256(blob).hexdigest() != expected:
+            raise PermissionError(f"seed643_protocol_hash_mismatch:{relative}")
+    return {
+        "pull_number": pull_number,
+        "pr_url": pull.get("html_url"),
+        "merge_commit": source_commit,
+        "merged_at": pull["merged_at"],
+        "merged_by": PROJECT_OWNER,
+        "registration_sha256": hashlib.sha256(raw).hexdigest(),
+        "registration_path": REGISTRATION_PATH,
+        "source_tree": _git(root, "rev-parse", f"{source_commit}^{{tree}}"),
+    }
 
 
 def _validate_registered_inputs(registration: dict[str, Any]) -> None:
@@ -426,13 +430,15 @@ def authenticate_seed642_results_publication(
     }
 
 
-def prepare_freeze_spec(worktree: Path) -> dict[str, Any]:
+def prepare_freeze_spec(worktree: Path, pull_number: int) -> dict[str, Any]:
     worktree = worktree.resolve(strict=True)
     registration, registration_path = lifecycle.load_worktree_registration(worktree)
     if registration_path != REGISTRATION_PATH:
         raise PermissionError("seed643_worktree_registration_path_invalid")
     source_commit = _git(worktree, "rev-parse", "HEAD")
-    authorization = authorize_execution(worktree / registration_path, source_commit)
+    authorization = authorize_execution(
+        worktree / registration_path, source_commit, pull_number
+    )
     if authorization["merge_commit"] != source_commit:
         raise PermissionError("seed643_freeze_requires_registration_merge_commit")
     _validate_registered_inputs(registration)
@@ -543,10 +549,14 @@ def validate_attempt(attempt_dir: Path, *, purpose: str) -> dict[str, Any]:
     worktree = Path(manifest["worktree_path"]).resolve(strict=True)
     registration, registration_path = lifecycle.load_worktree_registration(worktree)
     validate_registration(registration)
-    authorization = authorize_execution(
-        worktree / registration_path, manifest["source_commit"]
+    authorization_receipt = manifest.get("configuration", {}).get(
+        "registration_pr_authorization", {}
     )
-    expected = prepare_freeze_spec(worktree)
+    pull_number = authorization_receipt.get("pull_number")
+    authorization = authorize_execution(
+        worktree / registration_path, manifest["source_commit"], pull_number
+    )
+    expected = prepare_freeze_spec(worktree, pull_number)
     if (
         manifest.get("schema") != lifecycle.SCHEMA
         or manifest.get("status") != "frozen"
@@ -624,17 +634,19 @@ def main(argv: list[str] | None = None) -> int:
     prepare = subparsers.add_parser("prepare-freeze-spec")
     prepare.add_argument("--worktree", type=Path, required=True)
     prepare.add_argument("--output", type=Path, required=True)
+    prepare.add_argument("--registration-pr-number", type=int, required=True)
     freeze = subparsers.add_parser("freeze")
     freeze.add_argument("--worktree", type=Path, required=True)
     freeze.add_argument("--spec", type=Path, required=True)
+    freeze.add_argument("--registration-pr-number", type=int, required=True)
     args = parser.parse_args(argv)
     if args.action == "prepare-freeze-spec":
-        spec = prepare_freeze_spec(args.worktree)
+        spec = prepare_freeze_spec(args.worktree, args.registration_pr_number)
         with args.output.open("xb") as stream:
             stream.write((json.dumps(spec, indent=2, sort_keys=True) + "\n").encode())
         result = {"spec": str(args.output)}
     else:
-        expected = prepare_freeze_spec(args.worktree)
+        expected = prepare_freeze_spec(args.worktree, args.registration_pr_number)
         if json.loads(args.spec.read_bytes()) != expected:
             raise PermissionError("seed643_freeze_spec_mismatch")
         attempt = lifecycle.freeze_attempt(args.worktree, **expected)
