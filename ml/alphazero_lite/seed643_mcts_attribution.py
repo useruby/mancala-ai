@@ -248,6 +248,7 @@ def authenticate_inputs(
         "independent_verification": seed642_verification,
         "completed": seed642_completed,
         "archive_sidecar": sidecars["seed642"],
+        "resource_reconstruction": authenticate_seed642_resource_receipt(registration),
     }
     return members, receipts
 
@@ -277,6 +278,14 @@ def _write_json_exclusive(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("xb") as stream:
         stream.write((json.dumps(payload, indent=2, sort_keys=True) + "\n").encode())
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def _write_bytes_exclusive(path: Path, payload: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("xb") as stream:
+        stream.write(payload)
         stream.flush()
         os.fsync(stream.fileno())
 
@@ -326,6 +335,49 @@ def _network_outputs(
     policy, value = evaluator.evaluate(game)
     vector = np.asarray(policy, dtype=np.float32)
     return vector, vector.copy(), float(value)
+
+
+def reproduce_seed639_legal_probabilities(
+    evaluator_prior: np.ndarray | list[float], legal_actions: list[int]
+) -> np.ndarray:
+    """Reproduce Seed 639's float64 mask-and-renormalize operation exactly."""
+    source = np.asarray(evaluator_prior, dtype=np.float64)
+    if (
+        source.shape != (6,)
+        or not legal_actions
+        or len(set(legal_actions)) != len(legal_actions)
+        or any(
+            type(action) is not int or action < 0 or action >= 6
+            for action in legal_actions
+        )
+        or np.any(~np.isfinite(source))
+        or np.any(source < 0)
+    ):
+        raise ValueError("seed643_historical_prior_input_invalid")
+    masked = np.zeros(6, dtype=np.float64)
+    masked[legal_actions] = source[legal_actions]
+    mass = float(masked.sum())
+    if not np.isfinite(mass) or mass <= 0.0:
+        raise ValueError("seed643_historical_prior_legal_mass_invalid")
+    masked /= mass
+    if np.any(~np.isfinite(masked)) or not np.isclose(
+        float(masked.sum()), 1.0, atol=1e-12, rtol=0.0
+    ):
+        raise ValueError("seed643_historical_prior_normalization_invalid")
+    return masked
+
+
+def _historical_prior_matches(
+    evaluator_prior: np.ndarray | list[float],
+    legal_actions: list[int],
+    archived_probabilities: list[float],
+) -> np.ndarray:
+    """Compare archived float64 Seed 639 evidence without changing PUCT priors."""
+    historical = reproduce_seed639_legal_probabilities(evaluator_prior, legal_actions)
+    expected = np.asarray(archived_probabilities, dtype=np.float64)
+    if expected.shape != (6,) or not np.array_equal(historical, expected):
+        raise ValueError("seed643_seed639_prior_reproduction_mismatch")
+    return historical
 
 
 class AuditedRouter:
@@ -432,11 +484,17 @@ def run_one_search(
         or not np.isclose(float(initial_prior.sum()), 1.0, atol=1e-6, rtol=0.0)
     ):
         raise ValueError("seed643_pre_search_prior_invalid")
-    if expected_policy_vectors is not None:
-        expected = np.asarray(expected_policy_vectors[prior_source], dtype=np.float32)
-        if expected.shape != (6,) or not np.array_equal(initial_prior, expected):
-            raise ValueError("seed643_seed639_prior_reproduction_mismatch")
-    raw_action = min(legal, key=lambda move: (-float(initial_prior[move]), move))
+    historical_prior = (
+        _historical_prior_matches(
+            initial_prior, legal, expected_policy_vectors[prior_source]
+        )
+        if expected_policy_vectors is not None
+        else reproduce_seed639_legal_probabilities(initial_prior, legal)
+    )
+    historical_action = int(np.argmax(historical_prior))
+    evaluator_prior_action = min(
+        legal, key=lambda move: (-float(initial_prior[move]), move)
+    )
     simulation_trace: list[dict[str, Any]] = []
     search = PUCT(
         evaluator=evaluator,
@@ -470,11 +528,15 @@ def run_one_search(
         "value_source": value_source,
         "simulation_count": SIMULATIONS,
         "visit_total": int(sum(child.visit_count for child in root.children.values())),
-        "raw_policy_action": int(raw_action),
+        "raw_policy_action": historical_action,
+        "actual_evaluator_prior_action": evaluator_prior_action,
         "pre_search_prior_source": prior_source,
         "pre_search_prior_source_sha256": models[prior_source].artifact_sha256,
         "pre_search_raw_prior": [float(value) for value in raw_prior],
         "pre_search_legal_prior": [float(initial_prior[action]) for action in legal],
+        "pre_search_historical_legal_prior": [
+            float(value) for value in historical_prior
+        ],
         "root_state": game.to_state(),
         "selected_action": int(selected),
         "legal_actions": legal,
@@ -726,6 +788,236 @@ def _load_exact_after_search(registration: dict[str, Any]) -> list[dict[str, Any
     )
 
 
+def _load_seed642_joined_after_search(
+    registration: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Load Seed 642's accepted joined evidence only after oracle-safe search ends."""
+    attempt = registered_input_path(
+        registration,
+        "seed642-prospective-raw-policy-exact-quality-diagnostic/attempt-0001",
+    )
+    return _read_jsonl_bytes(
+        (attempt / "joined-results.jsonl").read_bytes(), "seed642-joined-results"
+    )
+
+
+def validate_seed642_policy_consistency(
+    prior_records: list[dict[str, Any]],
+    exact_labels: dict[str, dict[str, Any]],
+    accepted_rows: list[dict[str, Any]],
+) -> None:
+    """Reconcile historical top actions and raw-prior metrics to Seed 642 rows."""
+    if len(prior_records) != len(exact_labels) or len(accepted_rows) != len(
+        exact_labels
+    ):
+        raise ValueError("seed643_seed642_policy_consistency_coverage_invalid")
+    by_index = {row.get("population_index"): row for row in accepted_rows}
+    if len(by_index) != len(accepted_rows):
+        raise ValueError("seed643_seed642_policy_consistency_duplicate_index")
+    wdl_rank = {"loss": 0, "draw": 1, "win": 2}
+    for policy in prior_records:
+        index = policy["population_index"]
+        accepted = by_index.get(index)
+        identity = policy["canonical_identity"]
+        labels = exact_labels[identity]
+        if (
+            accepted is None
+            or accepted.get("canonical_identity") != identity
+            or accepted.get("legal_actions") != policy["legal_actions"]
+            or accepted.get("optimal_actions") != labels["optimal_actions"]
+            or accepted.get("action_regrets") != labels["action_regrets"]
+            or accepted.get("action_wdl") != labels["action_wdl"]
+        ):
+            raise ValueError(f"seed643_seed642_policy_identity_mismatch:{index}")
+        best_class = (
+            "win"
+            if labels["best_margin"] > 0
+            else "draw"
+            if labels["best_margin"] == 0
+            else "loss"
+        )
+        for model in ("B512", "S615"):
+            vector = [float(value) for value in policy[f"{model}_legal_probabilities"]]
+            top = int(policy[f"{model}_top_action"])
+            if accepted.get(f"{model}_top_action") != top:
+                raise ValueError(
+                    f"seed643_seed642_prior_top_action_mismatch:{index}:{model}"
+                )
+            inferior = {
+                action
+                for action in policy["legal_actions"]
+                if wdl_rank[labels["action_wdl"][str(action)]] < wdl_rank[best_class]
+            }
+            optimal = set(labels["optimal_actions"])
+            expected = {
+                "raw_prior_top_action_exact_optimality_rate": float(top in optimal),
+                "exact_optimal_action_probability_mass": sum(
+                    vector[action] for action in sorted(optimal)
+                ),
+                "top_prior_action_exact_regret": labels["action_regrets"][str(top)],
+                "policy_weighted_expected_regret": sum(
+                    vector[action] * labels["action_regrets"][str(action)]
+                    for action in policy["legal_actions"]
+                ),
+                "top_prior_action_wdl_inferior_rate": float(top in inferior),
+                "wdl_inferior_action_probability_mass": sum(
+                    vector[action] for action in sorted(inferior)
+                ),
+                "top_prior_action_wdl_class": labels["action_wdl"][str(top)],
+            }
+            observed = accepted.get("metrics", {}).get(model, {})
+            if set(observed) != set(expected) or any(
+                (
+                    observed[key] != value
+                    if isinstance(value, str)
+                    else not np.isclose(observed[key], value, atol=1e-12, rtol=0.0)
+                )
+                for key, value in expected.items()
+            ):
+                raise ValueError(
+                    f"seed643_seed642_prior_metric_mismatch:{index}:{model}"
+                )
+
+
+def authenticate_seed642_resource_receipt(
+    registration: dict[str, Any],
+) -> dict[str, Any]:
+    """Revalidate Seed 642's worker, lifecycle, output, and registered budgets."""
+    attempt = registered_input_path(
+        registration,
+        "seed642-prospective-raw-policy-exact-quality-diagnostic/attempt-0001",
+    )
+    manifest = json.loads((attempt / "manifest.json").read_bytes())
+    completed = json.loads((attempt / "completed.json").read_bytes())
+    receipt = json.loads((attempt / "execution-receipt.json").read_bytes())
+    verification = json.loads((attempt / "independent-verification.json").read_bytes())
+    sidecar_path = registered_input_path(
+        registration,
+        "seed642-prospective-raw-policy-exact-quality-diagnostic--attempt-0001.archive-manifest.json",
+    )
+    sidecar = json.loads(sidecar_path.read_bytes())
+    specs = {item["path"]: item for item in sidecar.get("files", [])}
+    expected_names = {
+        "authentication.json",
+        "completed.json",
+        "execution-receipt.json",
+        "joined-results.jsonl",
+        "manifest.json",
+        "results.json",
+        "started.json",
+        "stderr.log",
+        "stdout.log",
+    }
+    if set(specs) != expected_names:
+        raise ValueError("seed643_seed642_resource_archive_inventory_invalid")
+    actual_storage = sum(item["size_bytes"] for item in specs.values())
+    primary_storage = sum(
+        specs[name]["size_bytes"]
+        for name in ("authentication.json", "joined-results.jsonl", "results.json")
+    )
+    declared_outputs_storage = sum(
+        specs[name]["size_bytes"]
+        for name in (
+            "authentication.json",
+            "joined-results.jsonl",
+            "results.json",
+            "execution-receipt.json",
+        )
+    )
+    budget = manifest.get("resource_budget", {})
+    limits = budget.get("additional_limits", {})
+    usage = receipt.get("domain_resource_usage", {})
+    terminal_cpu = completed.get("resource_usage_delta", {})
+    reconstructed = verification.get("primary_execution_resource_reconstruction", {})
+    if (
+        manifest.get("status") != "frozen"
+        or completed.get("status") != "completed"
+        or completed.get("exit_status") != 0
+        or receipt.get("status") != "completed"
+        or receipt.get("state_count") != 512
+        or receipt.get("high_tv_state_count") != 64
+        or completed.get("manifest_sha256")
+        != hashlib.sha256((attempt / "manifest.json").read_bytes()).hexdigest()
+        or completed.get("started_sha256") != specs["started.json"]["sha256"]
+        or completed.get("stdout_sha256") != specs["stdout.log"]["sha256"]
+        or completed.get("stderr_sha256") != specs["stderr.log"]["sha256"]
+        or completed.get("output_sha256", {}).get("execution-receipt.json")
+        != hashlib.sha256((attempt / "execution-receipt.json").read_bytes()).hexdigest()
+        or any(
+            completed.get("output_sha256", {}).get(name) != specs[name]["sha256"]
+            for name in (
+                "authentication.json",
+                "execution-receipt.json",
+                "joined-results.jsonl",
+                "results.json",
+            )
+        )
+        or receipt.get("joined_results_sha256")
+        != specs["joined-results.jsonl"]["sha256"]
+        or receipt.get("results_sha256") != specs["results.json"]["sha256"]
+        or usage.get("elapsed_seconds") != reconstructed.get("worker_elapsed_seconds")
+        or usage.get("cpu_seconds") != reconstructed.get("worker_cpu_seconds")
+        or usage.get("peak_rss_bytes") != reconstructed.get("worker_peak_rss_bytes")
+        or usage.get("declared_primary_output_storage_bytes") != primary_storage
+        or primary_storage != reconstructed.get("primary_output_storage_bytes")
+        or declared_outputs_storage != receipt.get("declared_output_storage_bytes")
+        or declared_outputs_storage
+        != reconstructed.get("declared_output_storage_bytes")
+        or actual_storage != reconstructed.get("complete_attempt_storage_bytes")
+    ):
+        raise ValueError("seed643_seed642_resource_receipt_binding_invalid")
+    worker_cpu = float(usage.get("cpu_seconds", float("inf")))
+    worker_elapsed = float(usage.get("elapsed_seconds", float("inf")))
+    worker_rss = int(usage.get("peak_rss_bytes", 2**63 - 1))
+    lifecycle_cpu = float(terminal_cpu.get("user_cpu_seconds", 0.0)) + float(
+        terminal_cpu.get("system_cpu_seconds", 0.0)
+    )
+    lifecycle_elapsed = float(completed.get("elapsed_seconds", float("inf")))
+    if (
+        usage.get("wall_time_limit_seconds") != budget.get("wall_time_limit_seconds")
+        or usage.get("cpu_time_limit_seconds") != limits.get("cpu_time_seconds")
+        or usage.get("address_space_limit_bytes") != limits.get("address_space_bytes")
+        or usage.get("output_storage_limit_bytes") != limits.get("output_storage_bytes")
+        or worker_elapsed > budget.get("wall_time_limit_seconds", -1)
+        or lifecycle_elapsed > budget.get("wall_time_limit_seconds", -1)
+        or worker_cpu > limits.get("cpu_time_seconds", -1)
+        or lifecycle_cpu > limits.get("cpu_time_seconds", -1)
+        or worker_rss > limits.get("address_space_bytes", -1)
+        or reconstructed.get("lifecycle_peak_rss_bytes", 2**63 - 1)
+        > limits.get("address_space_bytes", -1)
+        or declared_outputs_storage > limits.get("output_storage_bytes", -1)
+        or completed.get("free_disk_bytes_before", 0)
+        < budget.get("minimum_free_disk_bytes", 0)
+        or terminal_cpu.get("max_rss_scope")
+        != "supervisor_children_high_water_including_prior_children"
+        or reconstructed.get("lifecycle_cpu_seconds") != lifecycle_cpu
+        or reconstructed.get("lifecycle_elapsed_seconds") != lifecycle_elapsed
+        or reconstructed.get("lifecycle_peak_rss_bytes")
+        != terminal_cpu.get("max_rss_platform_units", 0) * 1024
+    ):
+        raise ValueError("seed643_seed642_resource_budget_exceeded_or_unreproduced")
+    return {
+        "source_experiment_id": manifest["experiment_id"],
+        "source_attempt_id": manifest["attempt_id"],
+        "worker_cpu_seconds_including_children": worker_cpu,
+        "lifecycle_cpu_seconds": lifecycle_cpu,
+        "worker_elapsed_seconds": worker_elapsed,
+        "lifecycle_elapsed_seconds": lifecycle_elapsed,
+        "worker_peak_rss_bytes": worker_rss,
+        "primary_output_storage_bytes": primary_storage,
+        "declared_output_storage_bytes": declared_outputs_storage,
+        "complete_attempt_storage_bytes": actual_storage,
+        "registered_limits": {
+            "wall_time_seconds": budget["wall_time_limit_seconds"],
+            "cpu_time_seconds": limits["cpu_time_seconds"],
+            "process_rss_bytes": limits["address_space_bytes"],
+            "output_storage_bytes": limits["output_storage_bytes"],
+            "minimum_free_disk_bytes": budget["minimum_free_disk_bytes"],
+        },
+        "independent_resource_reconstruction_reused": True,
+    }
+
+
 def materialize_model_bundle(
     model_members: dict[str, dict[str, bytes]], destination: Path
 ) -> dict[str, Any]:
@@ -790,6 +1082,48 @@ def _process_peak_rss_bytes() -> int:
     raise RuntimeError("seed643_process_peak_rss_missing")
 
 
+def _cpu_usage_snapshot() -> tuple[Any, Any]:
+    return (
+        resource.getrusage(resource.RUSAGE_SELF),
+        resource.getrusage(resource.RUSAGE_CHILDREN),
+    )
+
+
+def _cpu_usage_delta(before: tuple[Any, Any]) -> dict[str, float]:
+    self_before, children_before = before
+    self_after, children_after = _cpu_usage_snapshot()
+    worker = (self_after.ru_utime - self_before.ru_utime) + (
+        self_after.ru_stime - self_before.ru_stime
+    )
+    child = (children_after.ru_utime - children_before.ru_utime) + (
+        children_after.ru_stime - children_before.ru_stime
+    )
+    return {
+        "worker_process_cpu_seconds": max(0.0, worker),
+        "child_process_cpu_seconds": max(0.0, child),
+        "cpu_seconds": max(0.0, worker) + max(0.0, child),
+    }
+
+
+def _declared_output_storage_bytes(attempt_dir: Path, outputs: list[str]) -> int:
+    total = 0
+    for output in outputs:
+        path = attempt_dir / output
+        if path.is_symlink():
+            raise ValueError("seed643_output_symlink_invalid")
+        if path.is_file():
+            total += path.stat().st_size
+        elif path.is_dir():
+            for member in path.rglob("*"):
+                if member.is_symlink():
+                    raise ValueError("seed643_output_symlink_invalid")
+                if member.is_file():
+                    total += member.stat().st_size
+        else:
+            raise ValueError(f"seed643_declared_output_missing:{output}")
+    return total
+
+
 def _authenticate_runtime(registration: dict[str, Any]) -> dict[str, Any]:
 
     runtime_identity = authenticate_runtime_identity(registration)
@@ -827,7 +1161,7 @@ def execute_benchmark(
 ) -> dict[str, Any]:
     """Domain entrypoint; production is reachable only from authorized lifecycle run."""
     started = time.monotonic()
-    cpu_before = resource.getrusage(resource.RUSAGE_SELF)
+    cpu_before = _cpu_usage_snapshot()
     if synthetic_fixture:
         return _execute_synthetic_attempt(attempt_dir)
     _apply_resource_limits()
@@ -906,6 +1240,7 @@ def execute_benchmark(
     # Oracle labels are first materialized here, after the complete 196608-simulation
     # search and durable routing/search evidence have closed successfully.
     exact_records = _load_exact_after_search(registration)
+    seed642_rows = _load_seed642_joined_after_search(registration)
     population_rows = json.loads(members["seed636"]["population/population.json"])[
         "selection"
     ]["states"]
@@ -926,10 +1261,15 @@ def execute_benchmark(
         }
         for row in joined
     }
+    validate_seed642_policy_consistency(policy_records, exact_labels, seed642_rows)
     high_tv_ids = {joined[index]["canonical_identity"] for index in subset_indices}
     high_tv_order = [joined[index]["canonical_identity"] for index in subset_indices]
     report = analyze_search_records(
-        search_records, exact_labels, high_tv_ids, high_tv_order
+        search_records,
+        exact_labels,
+        high_tv_ids,
+        high_tv_order,
+        prior_records=policy_records,
     )
     report.update(
         {
@@ -960,7 +1300,19 @@ def execute_benchmark(
         }
     )
     _write_json_exclusive(attempt_dir / "results.json", report)
-    cpu_after = resource.getrusage(resource.RUSAGE_SELF)
+    output_names = [
+        "authentication.json",
+        "authenticated-model-artifacts",
+        "search-records.jsonl",
+        "network-expansions.jsonl",
+        "simulation-traces.jsonl",
+        "results.json",
+        "execution-receipt.json",
+    ]
+    declared_bytes_without_receipt = _declared_output_storage_bytes(
+        attempt_dir, [name for name in output_names if name != "execution-receipt.json"]
+    )
+    cpu_usage = _cpu_usage_delta(cpu_before)
     receipt = {
         "status": "completed",
         "experiment_id": EXPERIMENT_ID,
@@ -972,10 +1324,9 @@ def execute_benchmark(
             row["simulation_trace_count"] for row in search_records
         ),
         "elapsed_seconds": time.monotonic() - started,
-        "cpu_seconds": (cpu_after.ru_utime + cpu_after.ru_stime)
-        - (cpu_before.ru_utime + cpu_before.ru_stime),
+        **cpu_usage,
         "peak_rss_bytes": _process_peak_rss_bytes(),
-        "output_storage_bytes": _output_bytes(attempt_dir),
+        "output_storage_bytes": None,
         "resource_limits": {
             "wall_seconds": WALL_LIMIT_SECONDS,
             "cpu_seconds": CPU_LIMIT_SECONDS,
@@ -993,14 +1344,34 @@ def execute_benchmark(
             )
         },
     }
+    receipt_bytes = b""
+    for _ in range(16):
+        receipt["output_storage_bytes"] = declared_bytes_without_receipt + len(
+            receipt_bytes
+        )
+        receipt_bytes = (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode()
+        actual_declaration = declared_bytes_without_receipt + len(receipt_bytes)
+        if receipt["output_storage_bytes"] == actual_declaration:
+            break
+    else:
+        raise RuntimeError("seed643_output_storage_fixed_point_failed")
+    receipt["output_storage_bytes"] = actual_declaration
+    receipt_bytes = (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode()
     if (
-        receipt["simulations"] != 196608
+        receipt["elapsed_seconds"] > WALL_LIMIT_SECONDS
+        or receipt["cpu_seconds"] > CPU_LIMIT_SECONDS
+        or receipt["simulations"] != 196608
         or receipt["simulation_trace_records"] != 196608
         or receipt["peak_rss_bytes"] > ADDRESS_SPACE_LIMIT_BYTES
         or receipt["output_storage_bytes"] > OUTPUT_LIMIT_BYTES
     ):
         raise RuntimeError("seed643_resource_or_simulation_postflight_failed")
-    _write_json_exclusive(attempt_dir / "execution-receipt.json", receipt)
+    _write_bytes_exclusive(attempt_dir / "execution-receipt.json", receipt_bytes)
+    if (
+        _declared_output_storage_bytes(attempt_dir, output_names)
+        != receipt["output_storage_bytes"]
+    ):
+        raise RuntimeError("seed643_actual_output_storage_mismatch")
     signal.setitimer(signal.ITIMER_REAL, 0)
     return receipt
 
@@ -1158,6 +1529,8 @@ def analyze_search_records(
     exact_labels: dict[str, dict[str, Any]],
     high_tv_state_ids: set[str] | None = None,
     high_tv_state_order: list[str] | None = None,
+    *,
+    prior_records: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Attach accepted exact labels after search and compute registered endpoints."""
     if len(search_records) != 1536:
@@ -1202,6 +1575,20 @@ def analyze_search_records(
         by_state[state_id][arm] = row
     if set(by_state) != set(exact_labels):
         raise ValueError("seed643_exact_label_population_mismatch")
+    prior_by_index = (
+        {row["population_index"]: row for row in prior_records}
+        if prior_records is not None
+        else None
+    )
+    if (
+        prior_records is not None
+        and prior_by_index is not None
+        and (
+            len(prior_by_index) != len(prior_records)
+            or set(prior_by_index) != set(range(EXPECTED_STATES))
+        )
+    ):
+        raise ValueError("seed643_prior_record_population_invalid")
     state_rows: list[dict[str, Any]] = []
     for state_id, arms in by_state.items():
         if set(arms) != set(ARMS):
@@ -1211,6 +1598,49 @@ def analyze_search_records(
             str(a) for a in arms["A"]["legal_actions"]
         }:
             raise ValueError("seed643_exact_action_coverage_mismatch")
+        prior_probabilities = {
+            "B512": arms["A"]["pre_search_historical_legal_prior"],
+            "S615": arms["B"]["pre_search_historical_legal_prior"],
+        }
+        for model, vector in prior_probabilities.items():
+            if (
+                not isinstance(vector, list)
+                or len(vector) != 6
+                or any(
+                    type(value) not in {int, float}
+                    or not np.isfinite(value)
+                    or value < 0
+                    for value in vector
+                )
+                or not np.isclose(sum(vector), 1.0, atol=1e-12, rtol=0.0)
+            ):
+                raise ValueError(
+                    f"seed643_historical_prior_record_invalid:{state_id}:{model}"
+                )
+            source_row = arms["A"] if model == "B512" else arms["B"]
+            expected_top = min(
+                source_row["legal_actions"],
+                key=lambda action: (-float(vector[action]), action),
+            )
+            if (
+                source_row["pre_search_prior_source"] != model
+                or source_row["raw_policy_action"] != expected_top
+            ):
+                raise ValueError(
+                    f"seed643_historical_prior_action_mismatch:{state_id}:{model}"
+                )
+        if prior_by_index is not None:
+            prior_record = prior_by_index[labels["population_index"]]
+            if prior_record.get("canonical_identity") != state_id or any(
+                prior_probabilities[model]
+                != prior_record[f"{model}_legal_probabilities"]
+                or (arms["A"] if model == "B512" else arms["B"])["raw_policy_action"]
+                != prior_record[f"{model}_top_action"]
+                for model in ("B512", "S615")
+            ):
+                raise ValueError(
+                    f"seed643_historical_prior_archive_mismatch:{state_id}"
+                )
         regrets: dict[str, int] = {}
         inferior: dict[str, int] = {}
         optimal: dict[str, int] = {}
@@ -1229,6 +1659,52 @@ def analyze_search_records(
             regrets[arm] = int(action_regret)
             inferior[arm] = int(rank[action_wdl] < rank[best_class])
             optimal[arm] = int(action in set(labels["optimal_actions"]))
+        best_class = (
+            "win"
+            if labels["best_margin"] > 0
+            else "draw"
+            if labels["best_margin"] == 0
+            else "loss"
+        )
+        rank = {"loss": 0, "draw": 1, "win": 2}
+        optimal_actions = set(labels["optimal_actions"])
+        inferior_actions = {
+            int(action)
+            for action, outcome in labels["action_wdl"].items()
+            if rank[outcome] < rank[best_class]
+        }
+        prior_top_actions = {
+            model: int(arms["A" if model == "B512" else "B"]["raw_policy_action"])
+            for model in ("B512", "S615")
+        }
+        prior_optimal_mass = {
+            model: float(
+                sum(
+                    prior_probabilities[model][action]
+                    for action in sorted(optimal_actions)
+                )
+            )
+            for model in ("B512", "S615")
+        }
+        prior_wdl_inferior_mass = {
+            model: float(
+                sum(
+                    prior_probabilities[model][action]
+                    for action in sorted(inferior_actions)
+                )
+            )
+            for model in ("B512", "S615")
+        }
+        prior_tv = float(
+            0.5
+            * sum(
+                abs(
+                    prior_probabilities["B512"][action]
+                    - prior_probabilities["S615"][action]
+                )
+                for action in range(6)
+            )
+        )
         a = arms["A"]["selected_action"]
         b = arms["B"]["selected_action"]
         c = arms["C"]["selected_action"]
@@ -1241,6 +1717,21 @@ def analyze_search_records(
                 "regrets": regrets,
                 "wdl_inferior": inferior,
                 "exact_optimal": optimal,
+                "exact_optimal_count": optimal,
+                "wdl_inferior_count": inferior,
+                "prior_probabilities": prior_probabilities,
+                "prior_top_actions": prior_top_actions,
+                "prior_top_exact_optimal": {
+                    model: int(prior_top_actions[model] in optimal_actions)
+                    for model in ("B512", "S615")
+                },
+                "prior_top_wdl_inferior": {
+                    model: int(prior_top_actions[model] in inferior_actions)
+                    for model in ("B512", "S615")
+                },
+                "prior_optimal_action_mass": prior_optimal_mass,
+                "prior_wdl_inferior_action_mass": prior_wdl_inferior_mass,
+                "prior_total_variation": prior_tv,
                 "selected_actions": {
                     arm: int(row["selected_action"]) for arm, row in arms.items()
                 },
@@ -1390,6 +1881,25 @@ def analyze_search_records(
             raise ValueError("seed643_opening_clusters_missing")
         rng = random.Random(BOOTSTRAP_SEED)
         samples: dict[str, list[float]] = {"B_minus_A": [], "C_minus_A": []}
+        descriptive_samples: dict[str, list[float]] = {}
+        for contrast in ("B_minus_A", "C_minus_A"):
+            for metric in (
+                "exact_optimality_rate_difference",
+                "wdl_inferior_rate_difference",
+            ):
+                descriptive_samples[f"{contrast}/{metric}"] = []
+        for arm in ARMS:
+            for metric in ("exact_optimality_rate", "wdl_inferior_rate"):
+                descriptive_samples[f"arm_{arm}/{metric}"] = []
+        for model in ("B512", "S615"):
+            for metric in (
+                "prior_top_exact_optimality_rate",
+                "prior_top_wdl_inferior_rate",
+                "prior_exact_optimal_action_probability_mass",
+                "prior_wdl_inferior_action_probability_mass",
+            ):
+                descriptive_samples[f"{model}/{metric}"] = []
+        descriptive_samples["B512_vs_S615/prior_total_variation"] = []
         attempts = 0
         while (
             min(map(len, samples.values())) < BOOTSTRAP_REPLICATES
@@ -1408,19 +1918,98 @@ def analyze_search_records(
                 ("B_minus_A", "B", "A"),
                 ("C_minus_A", "C", "A"),
             ):
-                by_bin = {
-                    stone_bin: np.mean(
-                        [
-                            row["regrets"][left] - row["regrets"][right]
-                            for row in draw
-                            if row["stone_bin"] == stone_bin
-                        ]
+                for metric, getter in (
+                    (
+                        "regret_difference",
+                        lambda row: row["regrets"][left] - row["regrets"][right],
+                    ),
+                    (
+                        "exact_optimality_rate_difference",
+                        lambda row: (
+                            row["exact_optimal"][left] - row["exact_optimal"][right]
+                        ),
+                    ),
+                    (
+                        "wdl_inferior_rate_difference",
+                        lambda row: (
+                            row["wdl_inferior"][left] - row["wdl_inferior"][right]
+                        ),
+                    ),
+                ):
+                    by_bin = {
+                        stone_bin: np.mean(
+                            [
+                                getter(row)
+                                for row in draw
+                                if row["stone_bin"] == stone_bin
+                            ]
+                        )
+                        for stone_bin in STONE_BINS
+                    }
+                    estimate = float(
+                        sum(BIN_WEIGHTS[b] * by_bin[b] for b in STONE_BINS)
                     )
-                    for stone_bin in STONE_BINS
-                }
-                samples[contrast].append(
-                    float(sum(BIN_WEIGHTS[b] * by_bin[b] for b in STONE_BINS))
+                    if metric == "regret_difference":
+                        samples[contrast].append(estimate)
+                    else:
+                        descriptive_samples[f"{contrast}/{metric}"].append(estimate)
+            for arm in ARMS:
+                for metric, field in (
+                    ("exact_optimality_rate", "exact_optimal"),
+                    ("wdl_inferior_rate", "wdl_inferior"),
+                ):
+                    by_bin = {
+                        stone_bin: np.mean(
+                            [
+                                row[field][arm]
+                                for row in draw
+                                if row["stone_bin"] == stone_bin
+                            ]
+                        )
+                        for stone_bin in STONE_BINS
+                    }
+                    descriptive_samples[f"arm_{arm}/{metric}"].append(
+                        float(sum(BIN_WEIGHTS[b] * by_bin[b] for b in STONE_BINS))
+                    )
+            for model in ("B512", "S615"):
+                for metric, field in (
+                    ("prior_top_exact_optimality_rate", "prior_top_exact_optimal"),
+                    ("prior_top_wdl_inferior_rate", "prior_top_wdl_inferior"),
+                    (
+                        "prior_exact_optimal_action_probability_mass",
+                        "prior_optimal_action_mass",
+                    ),
+                    (
+                        "prior_wdl_inferior_action_probability_mass",
+                        "prior_wdl_inferior_action_mass",
+                    ),
+                ):
+                    by_bin = {
+                        stone_bin: np.mean(
+                            [
+                                row[field][model]
+                                for row in draw
+                                if row["stone_bin"] == stone_bin
+                            ]
+                        )
+                        for stone_bin in STONE_BINS
+                    }
+                    descriptive_samples[f"{model}/{metric}"].append(
+                        float(sum(BIN_WEIGHTS[b] * by_bin[b] for b in STONE_BINS))
+                    )
+            tv_by_bin = {
+                stone_bin: np.mean(
+                    [
+                        row["prior_total_variation"]
+                        for row in draw
+                        if row["stone_bin"] == stone_bin
+                    ]
                 )
+                for stone_bin in STONE_BINS
+            }
+            descriptive_samples["B512_vs_S615/prior_total_variation"].append(
+                float(sum(BIN_WEIGHTS[b] * tv_by_bin[b] for b in STONE_BINS))
+            )
         if any(len(values) != BOOTSTRAP_REPLICATES for values in samples.values()):
             raise ValueError("seed643_bootstrap_valid_replicates_shortfall")
         return {
@@ -1435,6 +2024,20 @@ def analyze_search_records(
                 ],
             }
             for contrast, values in samples.items()
+        } | {
+            "descriptive_stability": {
+                metric: {
+                    "valid_replicates": len(values),
+                    "attempts": attempts,
+                    "seed": BOOTSTRAP_SEED,
+                    "interpretation": "descriptive opening-cluster stability interval; not a confidence interval",
+                    "percentile_2_5_97_5_type7": [
+                        float(np.percentile(values, 2.5, method="linear")),
+                        float(np.percentile(values, 97.5, method="linear")),
+                    ],
+                }
+                for metric, values in descriptive_samples.items()
+            }
         }
 
     full_bootstrap = cluster_bootstrap(state_rows)
@@ -1477,9 +2080,12 @@ def analyze_search_records(
     def per_arm_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
         return {
             arm: {
+                "state_count": len(rows),
+                "exact_optimal_count": sum(row["exact_optimal"][arm] for row in rows),
                 "exact_optimality_rate": float(
                     np.mean([row["exact_optimal"][arm] for row in rows])
                 ),
+                "wdl_inferior_count": sum(row["wdl_inferior"][arm] for row in rows),
                 "wdl_inferior_rate": float(
                     np.mean([row["wdl_inferior"][arm] for row in rows])
                 ),
@@ -1492,6 +2098,11 @@ def analyze_search_records(
                 "by_stone_bin": {
                     str(stone): {
                         "state_count": sum(row["stone_bin"] == stone for row in rows),
+                        "exact_optimal_count": sum(
+                            row["exact_optimal"][arm]
+                            for row in rows
+                            if row["stone_bin"] == stone
+                        ),
                         "exact_optimality_rate": float(
                             np.mean(
                                 [
@@ -1500,6 +2111,11 @@ def analyze_search_records(
                                     if row["stone_bin"] == stone
                                 ]
                             )
+                        ),
+                        "wdl_inferior_count": sum(
+                            row["wdl_inferior"][arm]
+                            for row in rows
+                            if row["stone_bin"] == stone
                         ),
                         "wdl_inferior_rate": float(
                             np.mean(
@@ -1535,6 +2151,91 @@ def analyze_search_records(
             for arm in ARMS
         }
 
+    def prior_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
+        summary: dict[str, Any] = {}
+        for model in ("B512", "S615"):
+            summary[model] = {
+                "state_count": len(rows),
+                "top_exact_optimal_count": sum(
+                    row["prior_top_exact_optimal"][model] for row in rows
+                ),
+                "top_exact_optimality_rate": float(
+                    np.mean([row["prior_top_exact_optimal"][model] for row in rows])
+                ),
+                "top_wdl_inferior_count": sum(
+                    row["prior_top_wdl_inferior"][model] for row in rows
+                ),
+                "top_wdl_inferior_rate": float(
+                    np.mean([row["prior_top_wdl_inferior"][model] for row in rows])
+                ),
+                "mean_exact_optimal_action_probability_mass": float(
+                    np.mean([row["prior_optimal_action_mass"][model] for row in rows])
+                ),
+                "mean_wdl_inferior_action_probability_mass": float(
+                    np.mean(
+                        [row["prior_wdl_inferior_action_mass"][model] for row in rows]
+                    )
+                ),
+                "by_stone_bin": {},
+            }
+            for stone in STONE_BINS:
+                selected = [row for row in rows if row["stone_bin"] == stone]
+                summary[model]["by_stone_bin"][str(stone)] = {
+                    "state_count": len(selected),
+                    "top_exact_optimal_count": sum(
+                        row["prior_top_exact_optimal"][model] for row in selected
+                    ),
+                    "top_exact_optimality_rate": float(
+                        np.mean(
+                            [row["prior_top_exact_optimal"][model] for row in selected]
+                        )
+                    ),
+                    "top_wdl_inferior_count": sum(
+                        row["prior_top_wdl_inferior"][model] for row in selected
+                    ),
+                    "top_wdl_inferior_rate": float(
+                        np.mean(
+                            [row["prior_top_wdl_inferior"][model] for row in selected]
+                        )
+                    ),
+                    "mean_exact_optimal_action_probability_mass": float(
+                        np.mean(
+                            [
+                                row["prior_optimal_action_mass"][model]
+                                for row in selected
+                            ]
+                        )
+                    ),
+                    "mean_wdl_inferior_action_probability_mass": float(
+                        np.mean(
+                            [
+                                row["prior_wdl_inferior_action_mass"][model]
+                                for row in selected
+                            ]
+                        )
+                    ),
+                }
+        summary["B512_vs_S615_prior_total_variation"] = {
+            "state_count": len(rows),
+            "mean": float(np.mean([row["prior_total_variation"] for row in rows])),
+            "by_stone_bin": {
+                str(stone): {
+                    "state_count": sum(row["stone_bin"] == stone for row in rows),
+                    "mean": float(
+                        np.mean(
+                            [
+                                row["prior_total_variation"]
+                                for row in rows
+                                if row["stone_bin"] == stone
+                            ]
+                        )
+                    ),
+                }
+                for stone in STONE_BINS
+            },
+        }
+        return summary
+
     primary = metrics["B_minus_A"]["fixed_one_fifth_standardized"]
     met = (
         primary["regret_difference"] <= REGRET_THRESHOLD
@@ -1566,67 +2267,8 @@ def analyze_search_records(
             "uncertainty": "Opening-cluster bootstrap intervals are descriptive stability intervals, not confidence intervals.",
             "scope": "Fixed finite selected population only; no playing-strength, historical non-exposure, or candidate-promotion claim.",
         },
-        "per_arm_descriptives": {
-            arm: {
-                "exact_optimality_rate": float(
-                    np.mean([row["exact_optimal"][arm] for row in state_rows])
-                ),
-                "wdl_inferior_rate": float(
-                    np.mean([row["wdl_inferior"][arm] for row in state_rows])
-                ),
-                "mean_selected_action_regret": float(
-                    np.mean([row["regrets"][arm] for row in state_rows])
-                ),
-                "mean_pre_search_regret": float(
-                    np.mean([row["pre_search_regrets"][arm] for row in state_rows])
-                ),
-                "by_stone_bin": {
-                    str(stone): {
-                        "state_count": sum(
-                            row["stone_bin"] == stone for row in state_rows
-                        ),
-                        "exact_optimality_rate": float(
-                            np.mean(
-                                [
-                                    row["exact_optimal"][arm]
-                                    for row in state_rows
-                                    if row["stone_bin"] == stone
-                                ]
-                            )
-                        ),
-                        "wdl_inferior_rate": float(
-                            np.mean(
-                                [
-                                    row["wdl_inferior"][arm]
-                                    for row in state_rows
-                                    if row["stone_bin"] == stone
-                                ]
-                            )
-                        ),
-                        "mean_selected_action_regret": float(
-                            np.mean(
-                                [
-                                    row["regrets"][arm]
-                                    for row in state_rows
-                                    if row["stone_bin"] == stone
-                                ]
-                            )
-                        ),
-                        "mean_pre_search_regret": float(
-                            np.mean(
-                                [
-                                    row["pre_search_regrets"][arm]
-                                    for row in state_rows
-                                    if row["stone_bin"] == stone
-                                ]
-                            )
-                        ),
-                    }
-                    for stone in STONE_BINS
-                },
-            }
-            for arm in ARMS
-        },
+        "per_arm_descriptives": per_arm_summary(state_rows),
+        "prior_policy_descriptives": prior_summary(state_rows),
         "selected_action_disagreements": {
             "B_minus_A_count": sum(row["disagreement_B_A"] for row in state_rows),
             "C_minus_A_count": sum(row["disagreement_C_A"] for row in state_rows),
@@ -1641,6 +2283,9 @@ def analyze_search_records(
             ],
             "cohort_structure": cohort_structure(high_tv_rows),
             "per_arm_descriptives": per_arm_summary(high_tv_rows)
+            if high_tv_rows
+            else None,
+            "prior_policy_descriptives": prior_summary(high_tv_rows)
             if high_tv_rows
             else None,
             "selected_action_disagreements": {

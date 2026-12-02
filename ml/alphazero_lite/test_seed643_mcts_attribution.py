@@ -22,6 +22,7 @@ from ml.alphazero_lite.seed643_mcts_attribution import (
     analyze_search_records,
     materialize_model_bundle,
     run_one_search,
+    authenticate_seed642_resource_receipt,
 )
 from ml.alphazero_lite.seed643_authorization import (
     EXPECTED_MODEL_MEMBERS,
@@ -32,6 +33,8 @@ from ml.alphazero_lite.verify_seed643_mcts_attribution import (
     verify_routing_evidence,
     verify_search_evidence_files,
 )
+from ml.alphazero_lite import verify_seed643_mcts_attribution as independent_verifier
+from ml.alphazero_lite.seed642_raw_policy_exact_quality import state_metrics
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,6 +42,12 @@ REGISTRATION_PATH = (
     ROOT
     / "docs/experiments/seed643-prospective-controlled-mcts-attribution/registration.json"
 )
+
+
+@pytest.fixture(autouse=True)
+def use_small_synthetic_bootstrap(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(benchmark, "BOOTSTRAP_REPLICATES", 128)
+    monkeypatch.setattr(independent_verifier, "BOOTSTRAP_REPLICATES", 128)
 
 
 def _authenticated_model_bundle() -> dict[str, dict[str, bytes]]:
@@ -96,6 +105,301 @@ def test_model_bundle_rejects_substituted_artifact_bytes(
     assert not (tmp_path / "must-not-be-created").exists()
 
 
+def test_seed639_float64_renormalization_reproduces_evidence_without_changing_puct_prior() -> (
+    None
+):
+    evaluator_prior = np.asarray(
+        [
+            0.2016245722770691,
+            0.11433295160531998,
+            0.22367475926876068,
+            0.18167249858379364,
+            0.02453429624438286,
+            0.25416100025177,
+        ],
+        dtype=np.float32,
+    )
+    unmodified_prior = evaluator_prior.copy()
+    archived_historical = benchmark.reproduce_seed639_legal_probabilities(
+        evaluator_prior, list(range(6))
+    )
+    assert np.array_equal(evaluator_prior, unmodified_prior)
+    assert not np.array_equal(evaluator_prior, archived_historical.astype(np.float32))
+    assert np.array_equal(
+        benchmark._historical_prior_matches(
+            evaluator_prior, list(range(6)), archived_historical.tolist()
+        ),
+        archived_historical,
+    )
+    assert int(np.argmax(archived_historical)) == int(np.argmax(evaluator_prior))
+
+    altered_archived = evaluator_prior.astype(np.float64).tolist()
+    with pytest.raises(ValueError, match="seed643_seed639_prior_reproduction_mismatch"):
+        benchmark._historical_prior_matches(
+            evaluator_prior, list(range(6)), altered_archived
+        )
+
+
+def test_search_consumes_unmodified_float32_prior_after_historical_comparison() -> None:
+    class FixedPrior:
+        artifact_sha256 = "p" * 64
+
+        def __init__(self) -> None:
+            self.prior = np.asarray(
+                [
+                    0.2016245722770691,
+                    0.11433295160531998,
+                    0.22367475926876068,
+                    0.18167249858379364,
+                    0.02453429624438286,
+                    0.25416100025177,
+                ],
+                dtype=np.float32,
+            )
+
+        def evaluate(self, _game: KalahGame) -> tuple[np.ndarray, float]:
+            legal = _game.possible_moves()
+            policy = np.zeros(6, dtype=np.float32)
+            policy[legal] = self.prior[legal]
+            policy[legal] /= policy[legal].sum()
+            return policy, 0.0
+
+    model = FixedPrior()
+    models = {"B512": model, "S615": model}
+    game = KalahGame(pits=[4] * 12, captured_seeds=[0, 0], current_player=0)
+    state_id = hashlib.sha256(benchmark.canonical_json(game.to_state())).hexdigest()
+    historical = benchmark.reproduce_seed639_legal_probabilities(
+        model.prior, game.possible_moves()
+    )
+    record, _ = run_one_search(
+        game.to_state(),
+        state_id,
+        "A",
+        models,
+        expected_policy_vectors={
+            "B512": historical.tolist(),
+            "S615": historical.tolist(),
+        },
+    )
+
+    assert record["pre_search_legal_prior"] == [
+        float(model.prior[action]) for action in game.possible_moves()
+    ]
+    assert record["pre_search_historical_legal_prior"] == historical.tolist()
+    assert record["raw_policy_action"] == int(np.argmax(historical))
+    assert record["root_children"]["0"]["prior"] == float(model.prior[0])
+    assert record["root_children"]["0"]["prior"] != historical[0]
+
+
+def test_seed642_primary_resource_reconstruction_is_reused_and_within_registered_limits() -> (
+    None
+):
+    registration = json.loads(REGISTRATION_PATH.read_bytes())
+    receipt = authenticate_seed642_resource_receipt(registration)
+
+    assert receipt["independent_resource_reconstruction_reused"] is True
+    assert (
+        receipt["worker_cpu_seconds_including_children"]
+        <= receipt["registered_limits"]["cpu_time_seconds"]
+    )
+    assert (
+        receipt["lifecycle_cpu_seconds"]
+        <= receipt["registered_limits"]["cpu_time_seconds"]
+    )
+    assert receipt["declared_output_storage_bytes"] == 2_233_446
+    assert receipt["complete_attempt_storage_bytes"] == 2_247_082
+
+
+def test_worker_cpu_measurement_includes_spawned_child_processes() -> None:
+    before = benchmark._cpu_usage_snapshot()
+    subprocess.run(
+        [sys.executable, "-c", "sum(i * i for i in range(2_000_000))"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    usage = benchmark._cpu_usage_delta(before)
+
+    assert usage["child_process_cpu_seconds"] > 0.0
+    assert usage["cpu_seconds"] == pytest.approx(
+        usage["worker_process_cpu_seconds"] + usage["child_process_cpu_seconds"]
+    )
+
+
+def test_seed642_historical_top_and_prior_metrics_must_match_seed639_evidence() -> None:
+    raw = np.asarray(
+        [
+            0.2016245722770691,
+            0.11433295160531998,
+            0.22367475926876068,
+            0.18167249858379364,
+            0.02453429624438286,
+            0.25416100025177,
+        ],
+        dtype=np.float32,
+    )
+    historical = benchmark.reproduce_seed639_legal_probabilities(raw, list(range(6)))
+    top = int(np.argmax(historical))
+    labels = {
+        "best_margin": 1,
+        "optimal_actions": [5],
+        "action_regrets": {str(action): 5 - action for action in range(6)},
+        "action_wdl": {
+            str(action): "win" if action >= 5 else "loss" for action in range(6)
+        },
+    }
+    metrics = state_metrics(dict(enumerate(historical.tolist())), labels)
+    policy = {
+        "population_index": 0,
+        "canonical_identity": "synthetic-state",
+        "legal_actions": list(range(6)),
+        "B512_legal_probabilities": historical.tolist(),
+        "S615_legal_probabilities": historical.tolist(),
+        "B512_top_action": top,
+        "S615_top_action": top,
+    }
+    accepted = {
+        "population_index": 0,
+        "canonical_identity": "synthetic-state",
+        "legal_actions": list(range(6)),
+        "optimal_actions": labels["optimal_actions"],
+        "action_regrets": labels["action_regrets"],
+        "action_wdl": labels["action_wdl"],
+        "B512_top_action": top,
+        "S615_top_action": top,
+        "metrics": {"B512": metrics, "S615": metrics},
+    }
+    benchmark.validate_seed642_policy_consistency(
+        [policy], {"synthetic-state": labels}, [accepted]
+    )
+
+    accepted["S615_top_action"] = (top + 1) % 6
+    with pytest.raises(ValueError, match="seed643_seed642_prior_top_action_mismatch"):
+        benchmark.validate_seed642_policy_consistency(
+            [policy], {"synthetic-state": labels}, [accepted]
+        )
+
+
+def test_registration_retains_frozen_population_arms_budgets_and_bootstrap_count() -> (
+    None
+):
+    registration = json.loads(REGISTRATION_PATH.read_bytes())
+
+    assert registration["population_identity"]["population_size"] == 512
+    assert registration["population_identity"]["seed639_high_tv_subset_count"] == 64
+    assert registration["resource_budgets"]["simulations"] == 196608
+    assert registration["resource_budgets"]["opening_bootstrap_replicates"] == 20_000
+    assert benchmark.ARMS == {
+        "A": ("B512", "B512"),
+        "B": ("S615", "S615"),
+        "C": ("S615", "B512"),
+    }
+
+
+def _synthetic_resource_attempt(root: Path, *, lifecycle_cpu: float = 2.5) -> Path:
+    root.mkdir()
+    outputs = ["record.json", "execution-receipt.json"]
+    (root / "record.json").write_text("synthetic output\n")
+    manifest = {
+        "status": "frozen",
+        "experiment_id": benchmark.EXPERIMENT_ID,
+        "attempt_id": "attempt-0001",
+        "source_commit": "a" * 40,
+        "outputs": outputs,
+    }
+    manifest_bytes = (json.dumps(manifest, sort_keys=True) + "\n").encode()
+    (root / "manifest.json").write_bytes(manifest_bytes)
+    started = {
+        "experiment_id": benchmark.EXPERIMENT_ID,
+        "attempt_id": "attempt-0001",
+    }
+    started_bytes = (json.dumps(started, sort_keys=True) + "\n").encode()
+    (root / "started.json").write_bytes(started_bytes)
+    limits = {
+        "wall_seconds": 10,
+        "cpu_seconds": 10,
+        "address_space_bytes": 10_000_000,
+        "output_storage_bytes": 10_000,
+    }
+    receipt = {
+        "status": "completed",
+        "experiment_id": benchmark.EXPERIMENT_ID,
+        "attempt_id": "attempt-0001",
+        "resource_limits": limits,
+        "resource_usage": {
+            "worker_process_cpu_seconds": 2.0,
+            "child_process_cpu_seconds": 0.5,
+            "cpu_seconds": 2.5,
+            "elapsed_seconds": 3.0,
+            "peak_rss_bytes": 1_000_000,
+            "output_storage_bytes": 0,
+        },
+    }
+    base = (root / "record.json").stat().st_size
+    payload = b""
+    for _ in range(10):
+        receipt["resource_usage"]["output_storage_bytes"] = base + len(payload)
+        payload = (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode()
+    receipt["resource_usage"]["output_storage_bytes"] = base + len(payload)
+    payload = (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode()
+    (root / "execution-receipt.json").write_bytes(payload)
+    completed = {
+        "status": "completed",
+        "exit_status": 0,
+        "experiment_id": benchmark.EXPERIMENT_ID,
+        "attempt_id": "attempt-0001",
+        "source_commit": "a" * 40,
+        "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+        "started_sha256": hashlib.sha256(started_bytes).hexdigest(),
+        "elapsed_seconds": 3.2,
+        "free_disk_bytes_before": 1_000_000,
+        "resource_usage_delta": {
+            "user_cpu_seconds": lifecycle_cpu - 0.5,
+            "system_cpu_seconds": 0.5,
+            "max_rss_platform_units": 1000,
+            "max_rss_scope": "supervisor_children_high_water_including_prior_children",
+        },
+        "output_sha256": {
+            name: hashlib.sha256((root / name).read_bytes()).hexdigest()
+            for name in outputs
+        },
+    }
+    (root / "completed.json").write_text(json.dumps(completed))
+    return root
+
+
+def test_independent_resource_verifier_reconciles_worker_children_and_terminal(
+    tmp_path: Path,
+) -> None:
+    attempt = _synthetic_resource_attempt(tmp_path / "valid")
+    registration = {
+        "experiment_id": benchmark.EXPERIMENT_ID,
+        "resource_budgets": {
+            "wall_time_limit_seconds": 10,
+            "cpu_time_limit_seconds": 10,
+            "process_rss_limit_bytes": 10_000_000,
+            "output_and_temporary_storage_limit_bytes": 10_000,
+            "minimum_free_disk_bytes": 100_000,
+        },
+    }
+    reconstructed = independent_verifier._verify_primary_resource_receipts(
+        attempt, registration
+    )
+    assert reconstructed["child_process_cpu_seconds"] == 0.5
+    assert reconstructed["worker_plus_child_cpu_seconds"] == 2.5
+    assert reconstructed["lifecycle_terminal_validated"] is True
+
+    invalid_attempt = _synthetic_resource_attempt(
+        tmp_path / "invalid", lifecycle_cpu=20.0
+    )
+    with pytest.raises(
+        ValueError, match="seed643_verifier_primary_resource_receipt_invalid"
+    ):
+        independent_verifier._verify_primary_resource_receipts(
+            invalid_attempt, registration
+        )
+
+
 def _records(*, improvement: bool) -> tuple[list[dict], dict[str, dict]]:
     search: list[dict] = []
     labels: dict[str, dict] = {}
@@ -141,7 +445,11 @@ def _records(*, improvement: bool) -> tuple[list[dict], dict[str, dict]]:
                         "C": "s" * 64,
                     }[arm],
                     "pre_search_raw_prior": [0.1] * 6,
-                    "pre_search_legal_prior": [0.1] * 6,
+                    "pre_search_legal_prior": [1.0 / 6.0] * 6,
+                    "pre_search_historical_legal_prior": [
+                        float(candidate == raw_action) for candidate in range(6)
+                    ],
+                    "actual_evaluator_prior_action": 0,
                     "root_state": {
                         "player_pits": [1] * 6,
                         "opponent_pits": [1] * 6,
@@ -201,8 +509,28 @@ def test_actual_command_line_fixture_path_checks_conflicting_sources(
 
 def test_registered_finite_cohort_primary_threshold_is_joint() -> None:
     search, labels = _records(improvement=True)
-    result = analyze_search_records(search, labels)
+    high_tv = {f"state-{index:04d}" for index in range(64)}
+    high_tv_order = [f"state-{index:04d}" for index in range(64)]
+    result = analyze_search_records(search, labels, high_tv, high_tv_order)
     assert result["positive_descriptive_label"] is True
+    assert result["per_arm_descriptives"]["B"]["exact_optimal_count"] == 512
+    assert result["per_arm_descriptives"]["B"]["wdl_inferior_count"] == 0
+    assert result["prior_policy_descriptives"]["B512"]["state_count"] == 512
+    assert (
+        result["high_tv_subset"]["prior_policy_descriptives"]["S615"]["state_count"]
+        == 64
+    )
+    stability = result["opening_cluster_bootstrap"]["descriptive_stability"]
+    assert (
+        stability["B_minus_A/exact_optimality_rate_difference"]["valid_replicates"]
+        == 128
+    )
+    assert (
+        len(
+            stability["B512_vs_S615/prior_total_variation"]["percentile_2_5_97_5_type7"]
+        )
+        == 2
+    )
     assert (
         result["primary"]["fixed_one_fifth_standardized"]["regret_difference"] == -1.0
     )
@@ -506,4 +834,6 @@ def test_independent_reconstruction_reproduces_aggregate_and_bootstrap() -> None
     assert (
         rebuilt["opening_cluster_bootstrap"] == submitted["opening_cluster_bootstrap"]
     )
-    assert rebuilt["high_tv_subset"] == submitted["high_tv_subset"]
+    assert independent_verifier._nested_equal(
+        rebuilt["high_tv_subset"], submitted["high_tv_subset"]
+    )
