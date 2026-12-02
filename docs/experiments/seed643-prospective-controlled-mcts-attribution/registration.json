@@ -13,6 +13,14 @@
   ],
   "artifact_retention_class": "Git report, registration, code and synthetic evidence plus verified archive of complete search traces, per-expansion routing evidence, outputs, and independent reconstruction.",
   "authorization_reference": null,
+  "authorization_correction": {
+    "schema": "seed643-direct-pr-authorization-v1",
+    "historical_registration_pr": 652,
+    "historical_merge_commit": "5497500133b6c6ab23d23fdd104006327891e07a",
+    "lookup": "explicit_pull_number_direct_github_endpoint",
+    "execution_commit": "corrective_pr_owner_merge_commit",
+    "rationale": "PR #652 is owner-merged, but GitHub's commit-to-PR association endpoint returned no association for its merge commit. The corrected entry point accepts the corrective PR number solely as a lookup parameter and independently validates PR metadata, Git ancestry, inclusion of this amendment, the exact registration blob and digest, and registered protocol hashes. PR #652 and its merge commit remain historical evidence; execution is bound only to the exact owner-merged corrective PR commit."
+  },
   "base_commit": "58f2b3f53844fe6b1a1cc7e501a54c09ea7e7d34",
   "branch": "experiment/seed643-prospective-controlled-mcts-attribution",
   "checkpoint_identity": {

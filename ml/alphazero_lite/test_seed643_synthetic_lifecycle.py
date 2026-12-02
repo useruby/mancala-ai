@@ -36,6 +36,11 @@ def test_registration_authorization_requires_owner_merge_and_bound_protocols(
     _git(repository, "config", "user.name", "Seed 643 synthetic test")
     _git(repository, "config", "user.email", "seed643@example.invalid")
     registration = json.loads(REGISTRATION.read_bytes())
+    registration["authorization_correction"] = authorization.AUTHORIZATION_CORRECTION
+    no_correction = dict(registration)
+    no_correction.pop("authorization_correction")
+    with pytest.raises(PermissionError, match="scope_or_budget_invalid"):
+        authorization.validate_registration(no_correction)
     for relative in registration["protocol_documents"]:
         destination = repository / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -47,7 +52,7 @@ def test_registration_authorization_requires_owner_merge_and_bound_protocols(
     _git(repository, "checkout", "-b", "experiment/seed643-auth-fixture")
     destination = repository / authorization.REGISTRATION_PATH
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_bytes(REGISTRATION.read_bytes())
+    destination.write_text(json.dumps(registration, indent=2, sort_keys=True) + "\n")
     _git(repository, "add", authorization.REGISTRATION_PATH)
     _git(repository, "commit", "-m", "synthetic Seed 643 registration")
     head = _git(repository, "rev-parse", "HEAD")
@@ -69,8 +74,9 @@ def test_registration_authorization_requires_owner_merge_and_bound_protocols(
         "html_url": "https://example.invalid/pull/6999",
     }
     responses = {
-        f"repos/{authorization.REPOSITORY}/commits/{merge}/pulls": [{"number": 6999}],
+        f"repos/{authorization.REPOSITORY}/commits/{merge}/pulls": [],
         f"repos/{authorization.REPOSITORY}/pulls/6999": pull,
+        f"repos/{authorization.REPOSITORY}/pulls/6998": pull,
         f"repos/{authorization.REPOSITORY}/pulls/6999/files?per_page=100": [
             {"filename": authorization.REGISTRATION_PATH}
         ],
@@ -79,13 +85,72 @@ def test_registration_authorization_requires_owner_merge_and_bound_protocols(
         authorization, "_github_json", lambda endpoint: responses[endpoint]
     )
     pull["merged_by"] = {"login": "other-user"}
-    with pytest.raises(PermissionError, match="unique_owner_merged"):
-        authorization.authorize_execution(destination, merge)
+    with pytest.raises(PermissionError, match="metadata_invalid"):
+        authorization.authorize_execution(destination, merge, 6999)
     pull["merged_by"] = {"login": "useruby"}
-    receipt = authorization.authorize_execution(destination, merge)
+    receipt = authorization.authorize_execution(destination, merge, 6999)
     assert receipt["pull_number"] == 6999
     assert receipt["merge_commit"] == merge
     assert receipt["merged_by"] == "useruby"
+
+    with pytest.raises(PermissionError, match="metadata_invalid"):
+        authorization.authorize_execution(destination, merge, 6998)
+    for update in (
+        {"state": "open"},
+        {"merged_at": None},
+        {"base": {**pull["base"], "ref": "develop"}},
+        {"merge_commit_sha": head},
+        {
+            "base": {
+                **pull["base"],
+                "repo": {"full_name": "someone/else"},
+            }
+        },
+    ):
+        original = dict(pull)
+        pull.update(update)
+        with pytest.raises(PermissionError, match="metadata_invalid"):
+            authorization.authorize_execution(destination, merge, 6999)
+        pull.clear()
+        pull.update(original)
+    responses[f"repos/{authorization.REPOSITORY}/pulls/6999/files?per_page=100"] = []
+    with pytest.raises(PermissionError, match="amendment_missing"):
+        authorization.authorize_execution(destination, merge, 6999)
+    responses[f"repos/{authorization.REPOSITORY}/pulls/6999/files?per_page=100"] = [
+        {"filename": authorization.REGISTRATION_PATH}
+    ]
+    destination.write_text(json.dumps(registration, indent=4, sort_keys=True) + "\n")
+    with pytest.raises(PermissionError, match="blob_mismatch"):
+        authorization.authorize_execution(destination, merge, 6999)
+
+    _git(repository, "checkout", "-b", "experiment/protocol-hash-mismatch")
+    registration["protocol_documents"][
+        "docs/seed623-prospective-exact-quality-benchmark.md"
+    ] = "0" * 64
+    destination.write_text(json.dumps(registration, indent=2, sort_keys=True) + "\n")
+    _git(repository, "add", authorization.REGISTRATION_PATH)
+    _git(repository, "commit", "-m", "synthetic incorrect protocol digest")
+    mismatched_head = _git(repository, "rev-parse", "HEAD")
+    _git(repository, "checkout", "main")
+    _git(
+        repository, "merge", "--no-ff", "--no-edit", "experiment/protocol-hash-mismatch"
+    )
+    mismatched_merge = _git(repository, "rev-parse", "HEAD")
+    destination.write_text(
+        _git(
+            repository, "show", f"{mismatched_merge}:{authorization.REGISTRATION_PATH}"
+        )
+        + "\n"
+    )
+    pull.update(
+        {
+            "base": {**pull["base"], "sha": merge},
+            "head": {"sha": mismatched_head},
+            "merge_commit_sha": mismatched_merge,
+        }
+    )
+    with pytest.raises(PermissionError, match="protocol_hash_mismatch"):
+        authorization.authorize_execution(destination, mismatched_merge, 6999)
 
 
 def test_seed642_owner_merged_results_publication_is_bound_to_git_and_api(
@@ -237,7 +302,7 @@ def test_domain_freeze_binds_authorized_seed643_search_contract(
         "html_url": "https://example.invalid/pull/6998",
     }
     responses = {
-        f"repos/{authorization.REPOSITORY}/commits/{merge}/pulls": [{"number": 6998}],
+        f"repos/{authorization.REPOSITORY}/commits/{merge}/pulls": [],
         f"repos/{authorization.REPOSITORY}/pulls/6998": pull,
         f"repos/{authorization.REPOSITORY}/pulls/6998/files?per_page=100": [
             {"filename": authorization.REGISTRATION_PATH}
@@ -257,7 +322,7 @@ def test_domain_freeze_binds_authorized_seed643_search_contract(
             "python_version": platform.python_version(),
         },
     )
-    spec = authorization.prepare_freeze_spec(worktree)
+    spec = authorization.prepare_freeze_spec(worktree, 6998)
     assert spec["attempt_id"] == "attempt-0001"
     assert (
         spec["configuration"]["registration_pr_authorization"]["merge_commit"] == merge

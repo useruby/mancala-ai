@@ -42,16 +42,26 @@ runtime binaries, NumPy dependency lock, and exact 512/64 membership while
 explicitly leaving exact action rows unloaded and model inference/search unused.
 
 The registration PR must be independently reviewed and merged by `useruby`
-before preparing a production freeze. Use the repository's existing lifecycle:
+before preparing a production freeze. The authorization correction retains PR
+#652 and merge `5497500133b6c6ab23d23fdd104006327891e07a` as historical evidence.
+For the corrective registration PR, pass its number as a lookup parameter; the
+entry point fetches that PR directly and authenticates the repository, `main`
+target, owner merge, exact source commit, ancestry, registration amendment and
+digest, and all registered protocol blobs. The number itself grants no authority.
+Execution is bound to the exact corrective owner-merge commit. Use the repository's
+existing lifecycle:
 
 ```sh
 WORKTREE="$PWD/.worktrees/seed643-prospective-controlled-mcts-attribution"
+CORRECTIVE_PR_NUMBER="<corrective PR number after owner merge>"
 export PATH="/home/alex/.local/share/mise/installs/gh/2.93.0/gh_2.93.0_linux_amd64/bin:/usr/bin:/bin"
 /usr/bin/python -m ml.alphazero_lite.seed643_authorization prepare-freeze-spec \
   --worktree "$WORKTREE" \
+  --registration-pr-number "$CORRECTIVE_PR_NUMBER" \
   --output "$WORKTREE/.experiment/runtime/attempt-0001-freeze.json"
 FROZEN=$(/usr/bin/python -m ml.alphazero_lite.seed643_authorization freeze \
   --worktree "$WORKTREE" \
+  --registration-pr-number "$CORRECTIVE_PR_NUMBER" \
   --spec "$WORKTREE/.experiment/runtime/attempt-0001-freeze.json")
 ATTEMPT_DIR=$(/usr/bin/python -c 'import json,sys; print(json.loads(sys.argv[1][sys.argv[1].find("{"):])["attempt_dir"])' "$FROZEN")
 MANIFEST_SHA256=$(/usr/bin/python -c 'import json,sys; print(json.loads(sys.argv[1][sys.argv[1].find("{"):])["manifest_sha256"])' "$FROZEN")
