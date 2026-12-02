@@ -1,0 +1,87 @@
+# Seed 643 — Prospective controlled MCTS attribution
+
+## Registered question and estimands
+
+The immutable Seed 636 population contains 512 reachable states in five fixed
+stone-count bins. Seed 639 supplies the accepted B512/S615 policy records and
+unchanged 64-state high-TV subset; Seed 641 supplies complete exact legal-action
+margins; Seed 642 supplies the accepted raw-policy diagnostic. The inherited
+P-E4 exposure classification remains unresolved.
+
+The three unique arms are A=B512 prior/B512 value, B=S615 prior/S615 value, and
+C=S615 prior/B512 value. Every state/arm gets a fresh deterministic 128-simulation
+PUCT search (196,608 simulations total), one worker, c_puct 1.25, zero FPU, the
+registered maximum-visit/lowest-action root tie rule, no root noise, no exact
+root/leaf solver, no subtree reuse, and no evaluator cache reuse. Values remain
+side-to-move values. Search inputs and code contain no oracle action labels;
+exact labels are materialized only after all search records, per-expansion
+routing evidence, and per-simulation selection/leaf traces are durably written.
+
+The primary is paired selected-action regret B−A standardized with fixed equal
+one-fifth weights over the five bins. The positive descriptive label requires
+both regret difference <= −0.25 seeds and WDL-inferior-rate difference <= +1
+percentage point. C−A is the key secondary prior-function contrast. Bootstrap
+intervals resample complete opening clusters with replacement, continue through
+draws missing a stone bin until 20,000 valid replicates, and are descriptive
+stability intervals, not confidence intervals. The 64 high-TV states are
+analyzed unchanged. Seed 642 raw-policy regressions are an exploratory
+correct/preserve diagnostic only; they do not influence cohort membership.
+
+## Lifecycle commands
+
+Run the non-search authentication preflight from the Seed 643 worktree before
+publishing or reviewing the registration PR:
+
+```sh
+/usr/bin/python -m ml.alphazero_lite.seed643_mcts_attribution preflight \
+  --registration docs/experiments/seed643-prospective-controlled-mcts-attribution/registration.json
+```
+
+It rehashes the registered archives, publication receipts, model artifacts,
+runtime binaries, NumPy dependency lock, and exact 512/64 membership while
+explicitly leaving exact action rows unloaded and model inference/search unused.
+
+The registration PR must be independently reviewed and merged by `useruby`
+before preparing a production freeze. Use the repository's existing lifecycle:
+
+```sh
+WORKTREE="$PWD/.worktrees/seed643-prospective-controlled-mcts-attribution"
+export PATH="/home/alex/.local/share/mise/installs/gh/2.93.0/gh_2.93.0_linux_amd64/bin:/usr/bin:/bin"
+/usr/bin/python -m ml.alphazero_lite.seed643_authorization prepare-freeze-spec \
+  --worktree "$WORKTREE" \
+  --output "$WORKTREE/.experiment/runtime/attempt-0001-freeze.json"
+FROZEN=$(/usr/bin/python -m ml.alphazero_lite.seed643_authorization freeze \
+  --worktree "$WORKTREE" \
+  --spec "$WORKTREE/.experiment/runtime/attempt-0001-freeze.json")
+ATTEMPT_DIR=$(/usr/bin/python -c 'import json,sys; print(json.loads(sys.argv[1][sys.argv[1].find("{"):])["attempt_dir"])' "$FROZEN")
+MANIFEST_SHA256=$(/usr/bin/python -c 'import json,sys; print(json.loads(sys.argv[1][sys.argv[1].find("{"):])["manifest_sha256"])' "$FROZEN")
+PUBLICATION_DIR="$WORKTREE/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0001"
+/usr/bin/python -m ml.alphazero_lite.experiment_lifecycle run \
+  "$ATTEMPT_DIR" --manifest-sha256 "$MANIFEST_SHA256"
+/usr/bin/python -m ml.alphazero_lite.verify_seed643_mcts_attribution \
+  --attempt-dir "$ATTEMPT_DIR" \
+  --output "$PUBLICATION_DIR/independent-verification.json" \
+  --physical-copy-root "$WORKTREE/.tmp/seed643-independent-copy"
+```
+
+The domain runner fails closed unless the freeze source is the unique owner-
+merged registration commit and the full runtime, input hashes, resource limits,
+and accepted receipts match. It authenticates archives before search without
+retaining Seed 641's action-margin member. The exact member is reauthenticated
+and loaded only after search completion. The independent verifier copies all
+registered inputs and attempt outputs to a new physical directory, replays every
+network expansion through the authenticated models, reconstructs every PUCT
+path/backup without rerunning simulations, independently reconstructs selected
+actions and finite-cohort results, and verifies the execution receipt.
+The search process and independent verifier each enforce the separately
+registered CPU, address-space, wall-time, disk, and storage caps.
+
+## Pre-merge synthetic verification
+
+The test suite invokes the real module `run` subcommand with explicitly
+synthetic-only fixtures through both a subprocess and the common lifecycle
+runner. It exercises contradictory source outputs, direct-vs-composed B512
+equivalence, extra-turn value perspective, lifecycle authorization, count and
+evidence corruption, no-label search interfaces, and independent metric and
+bootstrap reconstruction. Synthetic mode accepts no cohort or model input and
+cannot launch production search.
