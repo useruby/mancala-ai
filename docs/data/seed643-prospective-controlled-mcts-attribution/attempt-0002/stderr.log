@@ -1,0 +1,22 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed643_mcts_attribution.py", line 2448, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed643_mcts_attribution.py", line 2440, in main
+    result = execute_benchmark(
+        args.attempt_dir, synthetic_fixture=args.synthetic_fixture
+    )
+  File "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed643_mcts_attribution.py", line 1301, in execute_benchmark
+    seed642_rows = _load_seed642_joined_after_search(registration)
+  File "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed643_mcts_attribution.py", line 819, in _load_seed642_joined_after_search
+    (attempt / "joined-results.jsonl").read_bytes(), "seed642-joined-results"
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 777, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 771, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/alex/Mancala/ai/docs/data/seed642-prospective-raw-policy-exact-quality-diagnostic/attempt-0001/joined-results.jsonl'

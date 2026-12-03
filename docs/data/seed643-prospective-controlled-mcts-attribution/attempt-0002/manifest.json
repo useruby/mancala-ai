@@ -1,0 +1,213 @@
+{
+  "acceptance_criteria": [
+    "Authenticate accepted Seed 636, Seed 639, Seed 641, Seed 642 artifacts and B512/S615 models without depending on retained experiment worktrees; verify Seed 642 results PR #651 is merged to main by useruby and its publication blobs are identical.",
+    "Exactly A=B512/B512, B=S615/S615, C=S615/B512; 128 deterministic simulations per state/arm and 196608 total; fresh trees, one search worker, no solving, root noise, subtree reuse, or evaluation-cache reuse.",
+    "Verify prior/value routing at every expansion, conflicting-source fixtures, legal masking, value perspective, tie-breaking, counts, and B512/B512 composed-control equivalence.",
+    "Ensure oracle labels cannot affect search; join labels after completed search.",
+    "Report exact optimality, WDL-inferior rate, disagreements, pre/post regret, per-bin and unchanged high-TV results.",
+    "Primary is fixed one-fifth-bin B-minus-A regret; positive descriptive label only if difference <= -0.25 seeds and WDL-inferior difference <= +1 percentage point; otherwise threshold not met or unavailable on missing coverage.",
+    "C-minus-A is key secondary; opening-cluster bootstrap intervals are descriptive stability only.",
+    "Report exploratory correction/preservation of Seed 642 raw-policy regressions without state selection.",
+    "Independently replay all per-simulation PUCT selection paths and backups from physical-copy expansion and selection traces; reconstruct every root visit/Q/action including extra-turn perspective without running additional simulations.",
+    "Preserve and publish failed attempt-0001 with its exact manifest and failed receipt, verified 15-member archive, sidecar, authenticated publication inventory, missing-output ledger, and no scientific conclusion.",
+    "The corrected attempt-0002 production stream path exclusively creates all three UTF-8 JSONL evidence files; synthetic production-path tests persist and independently verify search records, network expansions, and simulation traces together.",
+    "Synthetic fixtures exercise the actual CLI and common lifecycle, owner authorization, independent routing/selection reconstruction, post-search-only label loading, analysis serialization, and safeguards; no production search before owner merge.",
+    "Exactly one corrected attempt-0002 is authorized. Any failure terminates the study without a retry or additional workload."
+  ],
+  "attempt_id": "attempt-0002",
+  "authorization_reference": null,
+  "base_commit": "58f2b3f53844fe6b1a1cc7e501a54c09ea7e7d34",
+  "checkpoint_identity": {
+    "B512": "bd181ef6c9ea99902d0a02bec1fa30b7b73c0827f5a38b06e839d1ab3375824c",
+    "S615": "cdf1e36c4c9374f28b182757b12471b3f00567eb59825bb938435cb56cf8d780"
+  },
+  "command": [
+    "/usr/bin/python",
+    "-m",
+    "ml.alphazero_lite.seed643_mcts_attribution",
+    "run",
+    "--attempt-dir",
+    "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/.experiment/runtime/attempts/attempt-0002"
+  ],
+  "configuration": {
+    "analysis_seed": 64320261202,
+    "arms": {
+      "A": [
+        "B512",
+        "B512"
+      ],
+      "B": [
+        "S615",
+        "S615"
+      ],
+      "C": [
+        "S615",
+        "B512"
+      ]
+    },
+    "c_puct": 1.25,
+    "cohort_inventory_sha256": "6c6b1f680b2177cb67c79a9a642216703f160131034fbf8fe86e8130910ed077",
+    "evaluation_cache_reuse": false,
+    "exact_leaf_solving": false,
+    "exact_root_solving": false,
+    "expected_simulations": 196608,
+    "expected_state_arm_pairs": 1536,
+    "fpu_mode": "zero",
+    "high_tv_subset_sha256": "ea42b27f1163e33be1d7adc0c7ac89136c5d9befaf7c48983c0a28fd75564497",
+    "independent_verification_resource_budget": {
+      "cpu_time_limit_seconds": 14400,
+      "minimum_free_disk_bytes": 21474836480,
+      "output_and_temporary_storage_limit_bytes": 12884901888,
+      "process_rss_limit_bytes": 8589934592,
+      "wall_time_limit_seconds": 14400
+    },
+    "normalize_values": false,
+    "registration_pr_authorization": {
+      "merge_commit": "46ff1f1904dd2c0e068132b587e8fc0c4160968b",
+      "merged_at": "2026-12-02T20:25:58Z",
+      "merged_by": "useruby",
+      "pr_url": "https://github.com/useruby/mancala-ai/pull/654",
+      "pull_number": 654,
+      "registration_path": "docs/experiments/seed643-prospective-controlled-mcts-attribution/registration.json",
+      "registration_sha256": "bf32e01e97c46a4992237f7ac5cad94d2e6b5335a2aa293f2e231dedc24c0ba5",
+      "source_tree": "fc58198dd278efeea503a7857d709f1aea4fb1c8"
+    },
+    "root_fpu_mode": null,
+    "root_noise": false,
+    "root_policy_mode": "visit_count",
+    "root_temperature": 0.0,
+    "seed_formula": "sha256(seed643-prospective-controlled-mcts-attribution:v1:64320261201:canonical_identity:arm)[:8], big-endian unsigned",
+    "selection_trace_capture": true,
+    "simulations_per_state_arm": 128,
+    "subtree_reuse": false,
+    "tactical_root_bias": 0.0
+  },
+  "device": {
+    "cpu_architecture": "x86_64",
+    "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900",
+    "kind": "cpu",
+    "logical_cpu_count": 32,
+    "physical_memory_bytes": 67172528128,
+    "platform": "Linux-7.2.6-arch2-1-x86_64-with-glibc2.44"
+  },
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "HOME": "/home/alex",
+    "LANG": "C.UTF-8",
+    "LC_ALL": "C.UTF-8",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PATH": "/home/alex/.local/share/mise/installs/gh/2.93.0/gh_2.93.0_linux_amd64/bin:/usr/bin:/bin",
+    "PYTHONHASHSEED": "0"
+  },
+  "execution_source_identity": "fc58198dd278efeea503a7857d709f1aea4fb1c8",
+  "experiment_id": "seed643-prospective-controlled-mcts-attribution",
+  "experiment_type": "prospective_benchmark",
+  "frozen_at": "2026-12-02T20:28:00.656977+00:00",
+  "hypothesis": "On the immutable Seed 636 population and accepted Seed 641 exact labels, 128-simulation MCTS using S615 priors and values and using S615 priors with B512 values changes exact selected-action regret relative to B512/B512, and the controlled prior-function contrast can be described independently of value-source changes.",
+  "input_artifacts": {
+    "/home/alex/.local/share/mise/installs/gh/2.93.0/gh_2.93.0_linux_amd64/bin/gh": "014fcd614de4de5b4a1441d298175684bad99f713d10296c5fcaaba47ac332d1",
+    "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0001/failed.json": "a3b1fd65cb2d7c829c2e01dabfe5dcba222e9b9e803e3303f939958cc99bfe40",
+    "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0001/manifest.json": "8f31a113cdf581054e94e4f0a4e8c6fbdbe7984d1c0eec57d348a91b8822f54b",
+    "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/arena.py": "c16a668e8f90bd87b59dbc08f6a1ddb3b5ffc912e21cc0564efaceba37e03fe2",
+    "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/experiment_lifecycle.py": "38b103e2e97a754a0a9b4a65897e35b6a72da37597c7d0aead428aed99707474",
+    "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/kalah_rules.py": "6e5338ef9a85b690f51b6d0d184c8bc0f54c2b28ac084a4a17a88f9f552ad036",
+    "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/requirements-seed643-mcts.txt": "5c12d85e7c08038d1dd9ffbf8119d12ce808885230a47e2bf65dcd9f114659d5",
+    "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed639_policy_prior_classification.py": "9040dee1fc1e09c66ec9d6c3c88c58d04d2decce0bd180d4df9b2140d49d76fb",
+    "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed641_authorization.py": "bfa1672b0e407d0e0422a7fdb6de6b49b337faab21b5471529bae405399f7a7f",
+    "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed642_raw_policy_exact_quality.py": "9f46a3c1ce02033c2c6338856c4d048f379ed1bb22d07e56dd24f91840801d65",
+    "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/self_play.py": "76718efde7ccfb708f4bb0a4314f812bab746d1364cb75ce5c8b3551b635fc0c",
+    "/home/alex/Mancala/ai/docs/data/seed636-prospective-population/attempt-0001": "ca814374820156221dcd8cfe8fd401cde561e3338c43dc25886583418ce30bdf",
+    "/home/alex/Mancala/ai/docs/data/seed636-prospective-population/attempt-0001/selected-state-manifest-verification.json": "4c4c177d2fd4bf8b4e0b37e65584b9c6a62ca1949c6c114b6bf891fefd15c09a",
+    "/home/alex/Mancala/ai/docs/data/seed636-prospective-population/attempt-0001/selected-state-manifest.json": "d7e095f749c14a429162be91dd3bb5f67b685fab04808658f7f26ac7882c8fab",
+    "/home/alex/Mancala/ai/docs/data/seed639-prospective-policy-prior-classification/attempt-0002": "fef2b1d8dddf4ae3251ff7a8861aecfbe5e0562a57fdae258a24f0c79d25c4af",
+    "/home/alex/Mancala/ai/docs/data/seed639-prospective-policy-prior-classification/attempt-0002/diagnostic-subset.json": "ea42b27f1163e33be1d7adc0c7ac89136c5d9befaf7c48983c0a28fd75564497",
+    "/home/alex/Mancala/ai/docs/data/seed639-prospective-policy-prior-classification/attempt-0002/verification.json": "c9128b00e025e04621ef0fa36d40a1d4e790c01f514c79730d279382b7a665fa",
+    "/home/alex/Mancala/ai/docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001": "6c1f2c3fb4a2a4a7f41c65e805297822984b8c9aafb474fa30bf901665b661f6",
+    "/home/alex/Mancala/ai/docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001-verification-recovery-authorization.json": "6fdb0addb8185f173ed40eb3158ecb4c21e90bdaf2ab376a2b8d33efe29187cd",
+    "/home/alex/Mancala/ai/docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001/verification-recovery/archive-reference.json": "dedc85563abc72fb370715801704a919e46f2a921cc30e094b3e1104d28f3425",
+    "/home/alex/Mancala/ai/docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001/verification-recovery/verification.json": "bf01a2fb59bdda44e3b1c6abbe1a402a14df85b50859dfc0823180a13f19eabb",
+    "/home/alex/Mancala/ai/docs/data/seed642-prospective-raw-policy-exact-quality-diagnostic/attempt-0001": "486a389d86a7a0262d540fe7e4af57a8c1ea6a083a597bef49be20e86cad8a57",
+    "/home/alex/Mancala/ai/docs/data/seed642-prospective-raw-policy-exact-quality-diagnostic/attempt-0001/independent-verification.json": "3c76b90428028db26cc112e5e12e763e1b4c8631d8a77eb4e3dbf1428c758151",
+    "/home/alex/Mancala/ai/docs/data/seed642-prospective-raw-policy-exact-quality-diagnostic/attempt-0001/results.json": "4e166fb0209f155f02c6c24525b9d772dcc53156e1a0611077582e28c2fca3d4",
+    "/home/alex/Mancala/ai/docs/experiment-execution-protocol.md": "69a77cdc24e2828f92d8d9eb96c75f619aa594240910c1684835fc1245519d6b",
+    "/home/alex/Mancala/ai/docs/experiments/seed639-prospective-policy-prior-classification/registration.json": "0d439d1a638553c88c0509d4d2639890aabcf3059a69c11cfb67e1e220370b03",
+    "/home/alex/Mancala/ai/docs/experiments/seed641-prospective-complete-exact-oracle-benchmark/registration.json": "a32134aba4a7034d893db7d3265597d6fad29bb6388a8983a99aa9ba3050f58e",
+    "/home/alex/Mancala/ai/docs/seed623-631-execution-contract-amendment.md": "633742139061227f1543ff7c1360f5d8e5b97eafb50a4755b2a7b47afcc033eb",
+    "/home/alex/Mancala/ai/docs/seed623-prospective-exact-quality-benchmark.md": "8646d7acaae2501259af0c2af8f385e1776e35e9780772dac3811f43be27cc99",
+    "/home/alex/mancala-ai-experiment-archives/seed615-authenticated-model-artifacts--036e45d3.tar": "8808f395edb33c2e9877d8d53bc25e11b38d58aef5dc0fd6339f7e55c9067044",
+    "/home/alex/mancala-ai-experiment-archives/seed636-prospective-population--attempt-0001.archive-manifest.json": "057358aad2d72b733a29019c21f7a3f0a9b7d68e37cd5ea2954660e59c366bc5",
+    "/home/alex/mancala-ai-experiment-archives/seed636-prospective-population--attempt-0001.tar.zst": "d6e454f889e6155d7dccf3bf81e6769989896389d401fc5bf4cbd058059c8bf1",
+    "/home/alex/mancala-ai-experiment-archives/seed639-prospective-policy-prior-classification--attempt-0002.archive-manifest.json": "4a53be6f0a2aa231e2e0b52dde648b6fcfdbaab2999c93bf3f2645d84df34231",
+    "/home/alex/mancala-ai-experiment-archives/seed639-prospective-policy-prior-classification--attempt-0002.tar.zst": "a43dd467bc5f113dcdd471e39426b14018279e1a4008e795e60b445a7cfc2c94",
+    "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001-verification-recovery.archive-manifest.json": "f7b1e87200864e2b010772fa4ae9d4d60cbb01c2747c29da5343b6d8fddc7bcc",
+    "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001-verification-recovery.tar.zst": "46452dc82eb54419f3b338e4080862111c65995ebec198ca92a91652da34e11f",
+    "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001.archive-manifest.json": "efe896c480e6a3770eb126c3bd83b93e42423e1a622f3346bc6ba22d2da5c365",
+    "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001.tar.zst": "75d25f0398e6a69ff153b03b882042b44da951c362b0abd90cc536350a732340",
+    "/home/alex/mancala-ai-experiment-archives/seed642-prospective-raw-policy-exact-quality-diagnostic--attempt-0001.archive-manifest.json": "ad606670e9e6d328cfbb2ef43af48f5bf0c9821f52f5d34396debbc777c33d53",
+    "/home/alex/mancala-ai-experiment-archives/seed642-prospective-raw-policy-exact-quality-diagnostic--attempt-0001.tar.zst": "73ce7f1aa0dcc80f441a1d82bd1f49ed02a377771c7655f732590dece0dd6c0b",
+    "/home/alex/mancala-ai-experiment-archives/seed643-prospective-controlled-mcts-attribution--attempt-0001.archive-manifest.json": "7247d73a183379857210b25b4b3ea85802f68c9255be267ceaa3b9f83adce20d",
+    "/home/alex/mancala-ai-experiment-archives/seed643-prospective-controlled-mcts-attribution--attempt-0001.tar.zst": "1d93eb8bcceb0920558851a24f04866618bf79437d72c1a4e8ecf09cb09dc151",
+    "/usr/bin/git": "93473c28694fd72bd889364107cd2770514de59780885a6a4aafca4d602e30ad",
+    "/usr/bin/zstd": "6b799c822798547e33f3d928d04492ca4814d4b45088786b73d700f0cc0d905a"
+  },
+  "objective": "Prospectively attribute controlled 128-simulation MCTS decision quality for the preregistered A/B/C arms on exactly 512 frozen states, with the fixed one-fifth-bin B-minus-A regret and WDL-inferior thresholds.",
+  "output_paths": [
+    "authentication.json",
+    "authenticated-model-artifacts",
+    "search-records.jsonl",
+    "network-expansions.jsonl",
+    "simulation-traces.jsonl",
+    "results.json",
+    "execution-receipt.json"
+  ],
+  "publication_outputs": [
+    "authentication.json",
+    "results.json",
+    "execution-receipt.json"
+  ],
+  "random_seeds": [
+    64320261201,
+    64320261202
+  ],
+  "registration_path": "docs/experiments/seed643-prospective-controlled-mcts-attribution/registration.json",
+  "registration_sha256": "bf32e01e97c46a4992237f7ac5cad94d2e6b5335a2aa293f2e231dedc24c0ba5",
+  "resource_budget": {
+    "additional_limits": {
+      "address_space_bytes": 8589934592,
+      "cpu_time_seconds": 14400,
+      "output_storage_bytes": 5368709120
+    },
+    "expected_runtime_seconds": 7200,
+    "minimum_free_disk_bytes": 10737418240,
+    "wall_time_limit_seconds": 14400
+  },
+  "runtime_versions": {
+    "cpu_architecture": "x86_64",
+    "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900",
+    "dependency_lock_sha256": "5c12d85e7c08038d1dd9ffbf8119d12ce808885230a47e2bf65dcd9f114659d5",
+    "gh_path": "/home/alex/.local/share/mise/installs/gh/2.93.0/gh_2.93.0_linux_amd64/bin/gh",
+    "gh_sha256": "014fcd614de4de5b4a1441d298175684bad99f713d10296c5fcaaba47ac332d1",
+    "gh_version": "gh version 2.93.0 (2026-05-27)",
+    "git_path": "/usr/bin/git",
+    "git_sha256": "93473c28694fd72bd889364107cd2770514de59780885a6a4aafca4d602e30ad",
+    "git_version": "git version 2.55.0",
+    "logical_cpu_count": 32,
+    "numpy_version": "2.5.3",
+    "physical_memory_bytes": 67172528128,
+    "platform": "Linux-7.2.6-arch2-1-x86_64-with-glibc2.44",
+    "python": "3.14.7 (main, Aug 10 2026, 07:46:56) [GCC 16.1.1 20260728]",
+    "python_executable": "/usr/bin/python",
+    "python_full_version": "3.14.7 (main, Aug 10 2026, 07:46:56) [GCC 16.1.1 20260728]",
+    "python_version": "3.14.7",
+    "zstd_path": "/usr/bin/zstd",
+    "zstd_sha256": "6b799c822798547e33f3d928d04492ca4814d4b45088786b73d700f0cc0d905a",
+    "zstd_version": "*** Zstandard CLI (64-bit) v1.5.7, by Yann Collet ***"
+  },
+  "schema": "mancala-experiment-attempt-v1",
+  "source_commit": "46ff1f1904dd2c0e068132b587e8fc0c4160968b",
+  "status": "frozen",
+  "worker_count": 1,
+  "worktree_path": "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution"
+}
