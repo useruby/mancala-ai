@@ -474,6 +474,7 @@ def authenticate_archive(
     expected_experiment_id: str,
     expected_attempt_id: str,
     retained_members: set[str] | None = None,
+    expected_status: str = "completed",
 ) -> dict[str, bytes]:
     """Verify compressed archive identity, safe member inventory, sizes and hashes."""
     from ml.alphazero_lite.experiment_lifecycle import artifact_sha256
@@ -498,8 +499,15 @@ def authenticate_archive(
             or attempt_receipt.get("execution_authorized") is not False
         ):
             raise ValueError("seed642_recovery_archive_scope_invalid")
-    elif (
-        attempt_receipt.get("status") != "completed"
+    elif expected_status == "failed":
+        if (
+            attempt_receipt.get("status") != "failed"
+            or attempt_receipt.get("input_artifacts_verified") is not True
+            or attempt_receipt.get("input_artifact_mismatches") != []
+        ):
+            raise ValueError("seed642_failed_archive_terminal_receipt_invalid")
+    elif expected_status != "completed" or (
+        attempt_receipt.get("status") != expected_status
         or attempt_receipt.get("input_artifacts_verified") is not True
         or attempt_receipt.get("input_artifact_mismatches") != []
     ):

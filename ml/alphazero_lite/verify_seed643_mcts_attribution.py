@@ -1439,6 +1439,7 @@ def _read_archive_copy(
     exp_id: str,
     attempt_id: str,
     retain: set[str],
+    expected_status: str = "completed",
 ) -> dict[str, bytes]:
     archive = _physical_path(copied, archive_suffix)
     sidecar = _physical_path(copied, sidecar_suffix)
@@ -1460,6 +1461,7 @@ def _read_archive_copy(
         expected_experiment_id=exp_id,
         expected_attempt_id=attempt_id,
         retained_members=retain,
+        expected_status=expected_status,
     )
 
 
