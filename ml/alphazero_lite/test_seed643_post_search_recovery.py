@@ -6,8 +6,9 @@ import hashlib
 import io
 import itertools
 import json
+import os
+import shutil
 import subprocess
-import sys
 import tarfile
 from pathlib import Path
 from typing import Any
@@ -33,7 +34,6 @@ from ml.alphazero_lite.seed643_mcts_attribution import (
 from ml.alphazero_lite.self_play import encode_state
 from ml.alphazero_lite.verify_seed643_mcts_attribution import (
     _copy_registered_inputs,
-    _read_archive_copy,
 )
 
 
@@ -410,55 +410,6 @@ def test_recovery_freeze_uses_common_attempt_and_publication_paths(
     assert manifest["command"] == spec["command"]
     assert manifest["output_paths"] == spec["outputs"]
     assert manifest["publication_outputs"] == spec["publication_outputs"]
-
-    fixture_attempt_id = "recovery-publication-fixture"
-    fixture_attempt_dir = worktree / ".experiment/runtime/attempts" / fixture_attempt_id
-    fixture_command = [
-        sys.executable,
-        "-c",
-        "import json; from pathlib import Path; "
-        f"root=Path({str(fixture_attempt_dir)!r})/'recovery-output'; "
-        "root.mkdir(parents=True, exist_ok=True); "
-        "[(root/name).write_text(json.dumps({'synthetic_lifecycle_fixture': True})+'\\n') "
-        "for name in ('recovery-binding.json','authentication.json','verification.json','limitation.json')]",
-    ]
-    fixture_spec = {
-        "attempt_id": fixture_attempt_id,
-        "command": fixture_command,
-        "configuration": {"synthetic_only_lifecycle_fixture": True},
-        "runtime_versions": {"test": "synthetic"},
-        "device": {"type": "cpu"},
-        "worker_count": 1,
-        "expected_runtime_seconds": 1,
-        "wall_time_limit_seconds": 60,
-        "minimum_free_disk_bytes": 0,
-        "outputs": spec["outputs"],
-        "input_artifacts": {str(input_path): input_digest},
-        "random_seeds": [64320261201, 64320261202],
-        "publication_outputs": spec["publication_outputs"],
-        "environment": {},
-    }
-    fixture_attempt = experiment_lifecycle.freeze_attempt(worktree, **fixture_spec)
-    fixture_manifest_sha = experiment_lifecycle.sha256_file(
-        fixture_attempt / "manifest.json"
-    )
-    lifecycle_result = experiment_lifecycle.execute_attempt(
-        fixture_attempt, expected_manifest_sha256=fixture_manifest_sha
-    )
-    assert lifecycle_result["status"] == "completed"
-    assert experiment_lifecycle.verify_attempt(fixture_attempt)["status"] == "completed"
-    archive_root = tmp_path / "recovery-archives"
-    archive_reference = experiment_lifecycle.archive_attempt(
-        fixture_attempt, archive_root
-    )
-    publication_dir = repo / "docs/data/seed643-post-search-recovery/recovery-fixture"
-    publication = experiment_lifecycle.prepare_publication(
-        fixture_attempt, publication_dir
-    )
-    assert archive_reference["verified"] is True
-    assert publication["attempt_id"] == fixture_attempt_id
-    assert (publication_dir / "verification.json").is_file()
-    assert (publication_dir / "archive-reference.json").is_file()
 
 
 def _write_model_bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -870,140 +821,223 @@ def test_recovery_reconstructs_real_science_from_copied_archive_only_inputs(
             },
         },
     }
-    physical_root = tmp_path / "physical-copy"
-    physical_root.parent.mkdir(parents=True, exist_ok=True)
-    copied = _copy_registered_inputs(registration, physical_root)
-    for source in files_to_copy:
-        source.unlink()
-    physical_mapping = {source: str(copy) for source, copy in copied.items()}
-    copied_registration = {
-        **registration,
-        "physical_input_path_map": physical_mapping,
-        "require_physical_input_copies": True,
+    project = tmp_path / "recovery-project"
+    project.mkdir()
+    _git(project, "init", "-b", "main")
+    _git(project, "config", "user.name", "Synthetic recovery lifecycle")
+    _git(project, "config", "user.email", "recovery@example.invalid")
+    (project / ".gitignore").write_text("/.experiment/\n__pycache__/\n*.py[cod]\n")
+    source_relative = Path(
+        "docs/experiments/seed643-prospective-controlled-mcts-attribution/registration.json"
+    )
+    source_path = project / source_relative
+    source_path.parent.mkdir(parents=True, exist_ok=True)
+    source_path.write_text(json.dumps(registration, sort_keys=True) + "\n")
+    required_pr_files = [
+        "docs/experiments/seed643-post-search-recovery/registration.json",
+        "ml/alphazero_lite/seed643_post_search_recovery.py",
+        "ml/alphazero_lite/test_seed643_post_search_recovery.py",
+        "ml/alphazero_lite/seed643_mcts_attribution.py",
+        "ml/alphazero_lite/verify_seed643_mcts_attribution.py",
+        "ml/alphazero_lite/seed642_raw_policy_exact_quality.py",
+        "ml/alphazero_lite/seed643_authorization.py",
+        "ml/alphazero_lite/experiment_lifecycle.py",
+    ]
+    shutil.copytree(
+        Path(__file__).resolve().parent,
+        project / "ml/alphazero_lite",
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+    )
+    _git(project, "add", ".")
+    _git(project, "commit", "-m", "Create synthetic recovery integration base")
+    base_commit = _git(project, "rev-parse", "HEAD")
+    recovery_worktree_path = project / ".worktrees" / recovery.RECOVERY_ID
+    source_worktree_registration = recovery_worktree_path / source_relative
+
+    fake_bin = tmp_path / "mock-gh-bin"
+    fake_bin.mkdir()
+    fake_gh = fake_bin / "gh"
+    fake_gh.write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, subprocess, sys\n"
+        "endpoint = sys.argv[2]\n"
+        "repo = __import__('os').environ['SEED643_GH_FIXTURE_REPO']\n"
+        "git = lambda *args: subprocess.check_output(['git', '-C', repo, *args], text=True).strip()\n"
+        "merge = git('rev-parse', 'HEAD')\n"
+        "base = git('rev-parse', 'HEAD^1')\n"
+        "head = git('rev-parse', 'HEAD^2')\n"
+        f"files = {json.dumps([{'filename': name} for name in required_pr_files])}\n"
+        "pull = {'number':7003,'state':'closed','merged_at':'2026-12-04T00:00:00Z',"
+        "'merged_by':{'login':'useruby'},'user':{'login':'useruby'},"
+        "'merge_commit_sha':merge,'html_url':'https://example.invalid/pull/7003',"
+        "'base':{'ref':'main','sha':base,'repo':{'full_name':'useruby/mancala-ai'}},"
+        "'head':{'sha':head}}\n"
+        "print(json.dumps(pull if endpoint.endswith('/pulls/7003') else files))\n"
+    )
+    fake_gh.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake_bin}:{os.environ.get('PATH', '')}")
+    fake_bin_hash = experiment_lifecycle.artifact_sha256(fake_gh)
+    source_registration_hash = experiment_lifecycle.artifact_sha256(source_path)
+    recovery_inputs = {
+        **registered_inputs,
+        str(source_worktree_registration): source_registration_hash,
+        str(fake_gh): fake_bin_hash,
     }
-    assert all(not source.exists() for source in files_to_copy)
-    accepted_members = {
-        label: _read_archive_copy(
-            copied_registration,
-            copied,
-            label,
-            archive_name,
-            sidecar_name,
-            experiment_id,
-            attempt_id,
-            retained,
-        )
-        for label, archive_name, sidecar_name, experiment_id, attempt_id, retained in (
-            (
-                "seed636",
-                "seed636-prospective-population--attempt-0001.tar.zst",
-                "seed636-prospective-population--attempt-0001.archive-manifest.json",
-                "seed636-prospective-population",
-                "attempt-0001",
-                {"population/population.json"},
-            ),
-            (
-                "seed639",
-                "seed639-prospective-policy-prior-classification--attempt-0002.tar.zst",
-                "seed639-prospective-policy-prior-classification--attempt-0002.archive-manifest.json",
-                "seed639-prospective-policy-prior-classification",
-                "attempt-0002",
-                {
-                    f"seed639-output/state-records/state-{index:04d}.json"
-                    for index in range(512)
-                }
-                | {"seed639-output/diagnostic-subset.json"},
-            ),
-            (
-                "seed641",
-                "seed641-prospective-complete-exact-oracle-benchmark--attempt-0001.tar.zst",
-                "seed641-prospective-complete-exact-oracle-benchmark--attempt-0001.archive-manifest.json",
-                "seed641-prospective-complete-exact-oracle-benchmark",
-                "attempt-0001",
-                {"primary-results.jsonl"},
-            ),
-        )
+    budget = {
+        "cpu_seconds": 14400,
+        "execution_concurrency": 1,
+        "expected_runtime_seconds": 7200,
+        "minimum_free_disk_bytes": 21474836480,
+        "maximum_simulation_replay_records": 196608,
+        "maximum_state_arm_searches": 1536,
+        "memory_bytes": 8589934592,
+        "output_storage_bytes": 12884901888,
+        "wall_time_limit_seconds": 14400,
+        "worker_count": 1,
     }
-    search_members = _read_archive_copy(
-        copied_registration,
-        copied,
-        "attempt-0002",
-        "seed643-prospective-controlled-mcts-attribution--attempt-0002.tar.zst",
-        "seed643-prospective-controlled-mcts-attribution--attempt-0002.archive-manifest.json",
-        "seed643-prospective-controlled-mcts-attribution",
-        "attempt-0002",
-        {"search-records.jsonl", "network-expansions.jsonl", "simulation-traces.jsonl"},
-        expected_status="failed",
-    )
-    verified_source_archive = experiment_lifecycle.verify_archive(
-        Path(physical_mapping[str(search_archive)]),
-        Path(physical_mapping[str(search_sidecar)]),
-    )
-    assert verified_source_archive["files_verified"] == len(search_files)
-    seed642_members = _read_archive_copy(
-        copied_registration,
-        copied,
-        "seed642",
-        "seed642-prospective-raw-policy-exact-quality-diagnostic--attempt-0001.tar.zst",
-        "seed642-prospective-raw-policy-exact-quality-diagnostic--attempt-0001.archive-manifest.json",
-        "seed642-prospective-raw-policy-exact-quality-diagnostic",
-        "attempt-0001",
-        {"joined-results.jsonl"},
-    )
-    model_archive_copy = Path(physical_mapping[str(model_archive)])
-    loaded_models = authorization.authenticate_model_artifact_bundle(
-        copied_registration,
-        archive_path_override=model_archive_copy,
-        repository_root=model_repo,
-    )
-    receipts = {"source_archive_authentication": "synthetic manifests authenticated"}
-    recovered_registration = {
-        **copied_registration,
-        "experiment_id": recovery.RECOVERY_ID,
-        "source_registration_sha256": "e" * 64,
-        "recovery_registration_sha256": "f" * 64,
-        "recovery_input_artifacts": {},
-        "search_archive_sha256": hashlib.sha256(
-            model_archive_copy.read_bytes()
-        ).hexdigest(),
-        "seed642_archive_sha256": hashlib.sha256(
-            Path(physical_mapping[str(seed642_archive)]).read_bytes()
-        ).hexdigest(),
-        "physical_copy_root": str(physical_root),
-        "recovery_process_resource_measurements": {"elapsed_seconds": 0.1},
+    synthetic_contract = {
+        "schema": "seed643-synthetic-recovery-fixture-v1",
+        "source_registration_path": str(source_worktree_registration),
+        "model_repository_root": str(model_repo),
+        "model_source_commit": source_commit,
+        "model_members": model_hashes,
+        "expected_searches": 1536,
+        "expected_simulations": 1536,
+        "bootstrap_replicates": 8,
+        "mock_gh": str(fake_gh),
+        "git_root": str(project / ".worktrees" / recovery.RECOVERY_ID),
+        "module_source_root": str(project / ".worktrees" / recovery.RECOVERY_ID),
     }
-    output = recovery.reconstruct_authenticated_evidence(
-        registration=recovered_registration,
-        accepted_members=accepted_members,
-        search_members=search_members,
-        seed642_members=seed642_members,
-        model_members=loaded_models,
-        physical_copy_root=physical_root,
-        output_dir=tmp_path / "recovery-output",
-        failed_terminal={
-            "status": "failed",
-            "resource_usage_delta": {"user_cpu_seconds": 1},
+    worktree = experiment_lifecycle.create_worktree(
+        project,
+        recovery.RECOVERY_ID,
+        "experiment/seed643-synthetic-recovery-integration",
+        base_commit,
+        hypothesis="Synthetic integration regression, not research evidence.",
+        objective="Execute actual frozen recovery parser and reconstruction in lifecycle.",
+        experiment_type="retrospective_diagnostic",
+        random_seeds=[64320261201, 64320261202],
+        input_artifacts=recovery_inputs,
+        checkpoint_identity=None,
+        acceptance_criteria=["Synthetic persisted evidence reconstructs exactly."],
+        registration_metadata={
+            "recovery_scope": "post_search_analysis_and_verification_only",
+            "source_attempt_id": "attempt-0002",
+            "recovery_output_id": "recovery-0001",
+            "resource_budgets": budget,
+            "synthetic_fixture": synthetic_contract,
         },
-        failed_terminal_sha256=hashlib.sha256(source_failed).hexdigest(),
-        accepted_receipts=receipts,
-        authorization={"pull_number": 7001, "merged_by": "useruby"},
-        authenticated_physical_inputs={
-            source: experiment_lifecycle.artifact_sha256(path)
-            for source, path in copied.items()
+        worktree_root=project / ".worktrees",
+    )
+    _git(
+        worktree,
+        "add",
+        "docs/experiments/seed643-post-search-recovery/registration.json",
+    )
+    _git(worktree, "commit", "-m", "Register synthetic recovery execution")
+    pr_head = _git(worktree, "rev-parse", "HEAD")
+    _git(
+        project,
+        "merge",
+        "--no-ff",
+        "-m",
+        "Merge synthetic recovery registration",
+        "experiment/seed643-synthetic-recovery-integration",
+    )
+    merge_commit = _git(project, "rev-parse", "HEAD")
+    _git(worktree, "reset", "--hard", merge_commit)
+
+    fake_pull = {
+        "number": 7003,
+        "state": "closed",
+        "merged_at": "2026-12-04T00:00:00Z",
+        "merged_by": {"login": "useruby"},
+        "user": {"login": "useruby"},
+        "merge_commit_sha": merge_commit,
+        "html_url": "https://example.invalid/pull/7003",
+        "base": {
+            "ref": "main",
+            "sha": base_commit,
+            "repo": {"full_name": "useruby/mancala-ai"},
         },
-        expected_simulations=1536,
+        "head": {"sha": pr_head},
+    }
+    monkeypatch.setattr(
+        recovery,
+        "_github_json",
+        lambda endpoint: (
+            fake_pull
+            if endpoint.endswith("/pulls/7003")
+            else [{"filename": name} for name in required_pr_files]
+        ),
     )
-    assert output["status"] == "reconstruction_verified_with_limitations"
-    assert output["source_attempt_remains_failed"] is True
-    assert output["search_evidence_replay"]["search_groups"] == 1536
-    assert output["search_evidence_replay"]["simulations_reconstructed"] == 1536
-    assert output["independent_reconstruction"]["analysis_reconstructed"] is True
-    assert output["analysis"]["search_record_count"] == 1536
-    assert output["criteria_not_reconstructed"]
-    persisted_authentication = json.loads(
-        (tmp_path / "recovery-output/authentication.json").read_bytes()
+    spec_path = worktree / ".experiment/runtime/recovery-freeze.json"
+    spec_path.parent.mkdir(parents=True, exist_ok=True)
+    spec_path.write_text(
+        json.dumps(
+            recovery.prepare_freeze_spec(worktree, 7003), indent=2, sort_keys=True
+        )
+        + "\n"
     )
-    assert persisted_authentication["seed642_joined_results_source"] == (
-        "authenticated accepted Seed 642 archive"
+    frozen = recovery.freeze_recovery_attempt(worktree, spec_path, 7003)
+    attempt_dir = Path(frozen["attempt_dir"])
+    manifest = json.loads((attempt_dir / "manifest.json").read_bytes())
+    assert manifest["command"][3:] == [
+        "run-recovery",
+        "--attempt-dir",
+        str(attempt_dir),
+    ]
+    assert manifest["configuration"]["synthetic_fixture"] == synthetic_contract
+
+    terminal = experiment_lifecycle.execute_attempt(
+        attempt_dir, expected_manifest_sha256=frozen["manifest_sha256"]
     )
-    assert persisted_authentication["seed642_joined_rows"] == 512
+    assert terminal["status"] == "completed"
+    assert experiment_lifecycle.verify_attempt(attempt_dir)["status"] == "completed"
+    recovery_report = json.loads(
+        (attempt_dir / "recovery-output/verification.json").read_bytes()
+    )
+    assert (
+        recovery_report["search_evidence_replay"]["simulations_reconstructed"] == 1536
+    )
+    assert (
+        recovery_report["independent_reconstruction"]["analysis_reconstructed"] is True
+    )
+    assert recovery_report["search_population_identity"]["population_order_verified"]
+    assert recovery_report["search_population_identity"][
+        "search_root_identity_verified"
+    ]
+    assert recovery_report["scientific_reconstruction_resource_measurements"][
+        "measurement_scope"
+    ]
+    persisted_records = [
+        json.loads(line)
+        for line in (
+            attempt_dir
+            / "recovery-output/authenticated-search-evidence/search-records.jsonl"
+        )
+        .read_text()
+        .splitlines()
+    ]
+    _labels, joined = verifier._independent_join(states, policy_rows, exact_rows)
+    assert verifier.verify_search_population_identity(persisted_records, joined)[
+        "population_order_verified"
+    ]
+    with pytest.raises(ValueError, match="search_population_order_mismatch"):
+        verifier.verify_search_population_identity(
+            persisted_records[3:] + persisted_records[:3], joined
+        )
+    changed_root = [dict(row) for row in persisted_records]
+    changed_root[0]["root_state"] = dict(changed_root[0]["root_state"])
+    changed_root[0]["root_state"]["player_store"] += 1
+    with pytest.raises(ValueError, match="search_root_identity_mismatch"):
+        verifier.verify_search_population_identity(changed_root, joined)
+    archive_root = tmp_path / "recovery-archives"
+    archive_reference = experiment_lifecycle.archive_attempt(attempt_dir, archive_root)
+    publication_dir = worktree / "docs/data/seed643-post-search-recovery/recovery-0001"
+    publication = experiment_lifecycle.prepare_publication(attempt_dir, publication_dir)
+    assert archive_reference["verified"] is True
+    assert publication["attempt_id"] == "recovery-0001"
+    assert (publication_dir / "verification.json").is_file()
+    assert (publication_dir / "limitation.json").is_file()
+    assert (publication_dir / "archive-reference.json").is_file()
