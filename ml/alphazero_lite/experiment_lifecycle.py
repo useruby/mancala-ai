@@ -87,6 +87,31 @@ def artifact_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def registered_input_path(registration: dict[str, Any], raw_path: str) -> Path:
+    """Resolve one registered input, requiring an alias when copy-only mode is set."""
+    source = Path(raw_path).absolute()
+    if not registration.get("require_physical_input_copies"):
+        return source
+    aliases = registration.get("physical_input_path_map")
+    if not isinstance(aliases, dict):
+        raise ValueError("physical_input_path_map_required")
+    exact = aliases.get(str(source))
+    if exact is not None:
+        return Path(exact)
+    candidates = [
+        (Path(raw).absolute(), Path(physical))
+        for raw, physical in aliases.items()
+        if source.is_relative_to(Path(raw).absolute())
+    ]
+    if not candidates:
+        raise ValueError(f"physical_input_copy_mapping_missing:{raw_path}")
+    original_root, physical_root = max(candidates, key=lambda pair: len(pair[0].parts))
+    resolved = physical_root / source.relative_to(original_root)
+    if not resolved.exists() or resolved.is_symlink():
+        raise ValueError(f"physical_input_copy_target_missing:{raw_path}")
+    return resolved
+
+
 def _git(root: Path, *args: str, check: bool = True) -> str:
     result = subprocess.run(
         ["git", "-C", str(root), *args],

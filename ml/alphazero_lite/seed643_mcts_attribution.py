@@ -108,8 +108,7 @@ def registered_input_path(registration: dict[str, Any], suffix: str) -> Path:
     ]
     if len(paths) != 1:
         raise ValueError(f"seed643_registered_path_not_unique:{suffix}")
-    aliases = registration.get("physical_input_path_map", {})
-    return Path(aliases.get(str(paths[0]), paths[0]))
+    return experiment_lifecycle.registered_input_path(registration, str(paths[0]))
 
 
 def registered_input_digest(registration: dict[str, Any], path: Path) -> str:
@@ -132,7 +131,7 @@ def authenticate_inputs(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Authenticate accepted archives while withholding exact action rows."""
     for raw, expected in registration["input_artifacts"].items():
-        physical = Path(registration.get("physical_input_path_map", {}).get(raw, raw))
+        physical = experiment_lifecycle.registered_input_path(registration, raw)
         if experiment_lifecycle.artifact_sha256(physical) != expected:
             raise ValueError(f"seed643_input_hash_mismatch:{raw}")
     archives = {

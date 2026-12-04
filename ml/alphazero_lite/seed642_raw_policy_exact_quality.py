@@ -698,14 +698,45 @@ def authenticate_accepted_receipts(
     registration: dict[str, Any], archive_members: dict[str, dict[str, bytes]]
 ) -> dict[str, Any]:
     """Bind accepted Seed 636/639/641 receipts and model/owner identities."""
-    root = Path("/home/alex/Mancala/ai")
-    seed636_dir = root / "docs/data/seed636-prospective-population/attempt-0001"
-    seed639_dir = (
-        root / "docs/data/seed639-prospective-policy-prior-classification/attempt-0002"
+    from ml.alphazero_lite import experiment_lifecycle
+
+    def input_path(relative: str) -> Path:
+        suffix = Path(relative).as_posix().lstrip("/")
+        exact = [
+            path
+            for path in registration["input_artifacts"]
+            if Path(path).as_posix().endswith(suffix)
+        ]
+        if len(exact) == 1:
+            return experiment_lifecycle.registered_input_path(registration, exact[0])
+        if exact:
+            raise ValueError(f"seed642_receipt_input_not_unique:{relative}")
+        parts = Path(suffix).parts
+        descendants: list[Path] = []
+        for raw in registration["input_artifacts"]:
+            source_text = Path(raw).as_posix().lstrip("/")
+            for split in range(len(parts) - 1, 0, -1):
+                parent_suffix = Path(*parts[:split]).as_posix()
+                if not source_text.endswith(parent_suffix):
+                    continue
+                physical_root = experiment_lifecycle.registered_input_path(
+                    registration, raw
+                )
+                if physical_root.is_dir():
+                    target = physical_root.joinpath(*parts[split:])
+                    if target.is_file() and not target.is_symlink():
+                        descendants.append(target)
+                break
+        if len(descendants) != 1:
+            raise ValueError(f"seed642_receipt_physical_copy_missing:{relative}")
+        return descendants[0]
+
+    seed636_dir = input_path("docs/data/seed636-prospective-population/attempt-0001")
+    seed639_dir = input_path(
+        "docs/data/seed639-prospective-policy-prior-classification/attempt-0002"
     )
-    seed641_dir = (
-        root
-        / "docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001"
+    seed641_dir = input_path(
+        "docs/data/seed641-prospective-complete-exact-oracle-benchmark/attempt-0001"
     )
     seed636_verification = json.loads(
         (seed636_dir / "selected-state-manifest-verification.json").read_bytes()
@@ -719,9 +750,8 @@ def authenticate_accepted_receipts(
     )
     seed639_manifest = json.loads((seed639_dir / "manifest.json").read_bytes())
     seed639_registration = json.loads(
-        (
-            root
-            / "docs/experiments/seed639-prospective-policy-prior-classification/registration.json"
+        input_path(
+            "docs/experiments/seed639-prospective-policy-prior-classification/registration.json"
         ).read_bytes()
     )
     seed641_verification = json.loads(
@@ -736,16 +766,14 @@ def authenticate_accepted_receipts(
     seed641_recovery_archive_reference = json.loads(
         (seed641_dir / "verification-recovery/archive-reference.json").read_bytes()
     )
-    seed641_original_sidecar = json.loads(
-        Path(
-            "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001.archive-manifest.json"
-        ).read_bytes()
+    seed641_original_sidecar_path = input_path(
+        "seed641-prospective-complete-exact-oracle-benchmark--attempt-0001.archive-manifest.json"
     )
-    seed641_recovery_sidecar = json.loads(
-        Path(
-            "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001-verification-recovery.archive-manifest.json"
-        ).read_bytes()
+    seed641_recovery_sidecar_path = input_path(
+        "seed641-prospective-complete-exact-oracle-benchmark--attempt-0001-verification-recovery.archive-manifest.json"
     )
+    seed641_original_sidecar = json.loads(seed641_original_sidecar_path.read_bytes())
+    seed641_recovery_sidecar = json.loads(seed641_recovery_sidecar_path.read_bytes())
     from ml.alphazero_lite.experiment_lifecycle import artifact_sha256
 
     seed639_completed = json.loads((seed639_dir / "completed.json").read_bytes())
@@ -831,7 +859,7 @@ def authenticate_accepted_receipts(
     )
     approved_sources = auth_metadata.get("approved_model_source_bindings", {})
     for relative, expected_hash in approved_sources.items():
-        if artifact_sha256(root / relative) != expected_hash:
+        if artifact_sha256(input_path(relative)) != expected_hash:
             raise ValueError(f"seed642_approved_model_source_hash_mismatch:{relative}")
     if (
         auth_metadata.get("checkpoint_identity", {}).get("B512")
@@ -931,19 +959,11 @@ def authenticate_accepted_receipts(
         seed641_original_archive_reference.get("archive_sha256")
         != seed641_original_sidecar.get("archive_sha256")
         or seed641_original_archive_reference.get("archive_manifest_sha256")
-        != hashlib.sha256(
-            Path(
-                "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001.archive-manifest.json"
-            ).read_bytes()
-        ).hexdigest()
+        != hashlib.sha256(seed641_original_sidecar_path.read_bytes()).hexdigest()
         or seed641_recovery_archive_reference.get("archive_sha256")
         != seed641_recovery_sidecar.get("archive_sha256")
         or seed641_recovery_archive_reference.get("archive_manifest_sha256")
-        != hashlib.sha256(
-            Path(
-                "/home/alex/mancala-ai-experiment-archives/seed641-prospective-complete-exact-oracle-benchmark--attempt-0001-verification-recovery.archive-manifest.json"
-            ).read_bytes()
-        ).hexdigest()
+        != hashlib.sha256(seed641_recovery_sidecar_path.read_bytes()).hexdigest()
         or seed641_recovery_sidecar.get("attempt_verification", {}).get("verified")
         is not True
     ):

@@ -31,30 +31,49 @@ use the exact owner-merge commit as the clean worktree source. The recovery CLI
 requires the merged PR number and independently checks the PR metadata, owner,
 base branch/repository, merge commit, and committed registration blob.
 
-Run only through the common experiment lifecycle (`freeze` then `run`) using
-these registered limits: one worker, 14,400 CPU seconds, 14,400 wall seconds,
-8 GiB address space, 12 GiB combined physical-copy/output storage, and at least
-20 GiB free disk before copying. Use a unique lifecycle recovery attempt ID and
-a create-only output directory, for example:
+Run only through the common experiment lifecycle. After owner merge, update this
+worktree to the exact merge commit and generate/freeze the registered command:
 
-```text
-docs/data/seed643-post-search-recovery/recovery-0001/
+```sh
+WORKTREE="$PWD"
+RECOVERY_PR_NUMBER="<owner-merged-recovery-PR-number>"
+SPEC="$WORKTREE/.experiment/runtime/recovery-freeze.json"
+FROZEN=$(/usr/bin/python -m ml.alphazero_lite.seed643_post_search_recovery \
+  prepare-freeze-spec --worktree "$WORKTREE" \
+  --recovery-pr-number "$RECOVERY_PR_NUMBER" --output "$SPEC")
+FROZEN=$(/usr/bin/python -m ml.alphazero_lite.seed643_post_search_recovery \
+  freeze --worktree "$WORKTREE" --recovery-pr-number "$RECOVERY_PR_NUMBER" \
+  --spec "$SPEC")
+ATTEMPT_DIR=$(/usr/bin/python -c 'import json,sys; print(json.loads(sys.argv[1])["attempt_dir"])' "$FROZEN")
+MANIFEST_SHA256=$(/usr/bin/python -c 'import json,sys; print(json.loads(sys.argv[1])["manifest_sha256"])' "$FROZEN")
+/usr/bin/python -m ml.alphazero_lite.experiment_lifecycle run \
+  "$ATTEMPT_DIR" --manifest-sha256 "$MANIFEST_SHA256"
+/usr/bin/python -m ml.alphazero_lite.experiment_lifecycle verify "$ATTEMPT_DIR"
+export MANCALA_EXPERIMENT_ARCHIVE_ROOT="$HOME/mancala-ai-experiment-archives"
+/usr/bin/python -m ml.alphazero_lite.experiment_lifecycle archive "$ATTEMPT_DIR" \
+  --archive-root "$MANCALA_EXPERIMENT_ARCHIVE_ROOT"
+/usr/bin/python -m ml.alphazero_lite.experiment_lifecycle prepare-publication \
+  "$ATTEMPT_DIR" "$WORKTREE/docs/data/seed643-post-search-recovery/recovery-0001"
 ```
 
-The frozen command is:
+The generated frozen command invokes the recovery module with the source
+registration, merged recovery PR number, and exact lifecycle attempt directory.
+It writes only under that attempt directory:
 
 ```text
-/usr/bin/python -m ml.alphazero_lite.seed643_post_search_recovery
-  --registration docs/experiments/seed643-prospective-controlled-mcts-attribution/registration.json
-  --recovery-pr-number <owner-merged-recovery-PR-number>
-  --physical-copy-root .tmp/seed643-post-search-recovery/physical-copy
-  --output docs/data/seed643-post-search-recovery/recovery-0001
+.experiment/runtime/attempts/recovery-0001/physical-copy/
+.experiment/runtime/attempts/recovery-0001/recovery-output/
 ```
 
-Do not use the CLI directly outside `experiment_lifecycle run`. Preserve every
-failed or partial recovery output. If authentication, reconstruction, or any
-registered criterion fails, stop and publish that limitation; do not retry
-under a new recovery ID without new owner-merged authorization.
+The freeze binds one worker, 14,400 CPU seconds, 14,400 wall seconds, 8 GiB
+address space, 12 GiB combined physical-copy/output storage, and at least 20 GiB
+free disk before copying. The common lifecycle terminal records lifecycle
+resource use; the domain report separately labels the original failed attempt's
+unavailable domain receipt measurements. `archive` preserves all physical copies
+and raw replay data externally; `prepare-publication` copies only the small
+recovery reports and the lifecycle/archive references into Git. Preserve every
+failed or partial recovery attempt and stop on any mismatch; no retry is
+authorized.
 
 ## Prohibited work
 

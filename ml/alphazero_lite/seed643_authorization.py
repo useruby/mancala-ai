@@ -435,19 +435,20 @@ def authenticate_seed642_results_publication(
     if not required.issubset(changed):
         raise PermissionError("seed643_seed642_results_pr_file_set_incomplete")
     root = Path(_git(Path.cwd(), "rev-parse", "--show-toplevel"))
-    selected_manifest = Path(
-        next(
-            path
-            for path in registration["input_artifacts"]
-            if path.endswith(
-                "seed636-prospective-population/attempt-0001/selected-state-manifest.json"
-            )
+    selected_manifest_paths = [
+        Path(path)
+        for path in registration["input_artifacts"]
+        if path.endswith(
+            "seed636-prospective-population/attempt-0001/selected-state-manifest.json"
         )
-    )
-    accepted_repository_root = selected_manifest.parents[4]
+    ]
+    if len(selected_manifest_paths) != 1:
+        raise PermissionError("seed643_seed642_publication_root_binding_missing")
+    accepted_repository_root = selected_manifest_paths[0].parents[4]
     for relative in required:
         blob = _git_bytes(root, "show", f"{publication['merge_commit']}:{relative}")
-        local = accepted_repository_root / relative
+        logical_path = accepted_repository_root / relative
+        local = lifecycle.registered_input_path(registration, str(logical_path))
         if (
             not local.is_file()
             or hashlib.sha256(blob).hexdigest()
