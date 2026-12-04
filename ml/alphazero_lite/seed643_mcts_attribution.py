@@ -108,7 +108,20 @@ def registered_input_path(registration: dict[str, Any], suffix: str) -> Path:
     ]
     if len(paths) != 1:
         raise ValueError(f"seed643_registered_path_not_unique:{suffix}")
-    return paths[0]
+    return experiment_lifecycle.registered_input_path(registration, str(paths[0]))
+
+
+def registered_input_digest(registration: dict[str, Any], path: Path) -> str:
+    """Resolve an authenticated input digest for original or copied paths."""
+    aliases = registration.get("physical_input_path_map", {})
+    original = next(
+        (source for source, physical in aliases.items() if Path(physical) == path),
+        str(path),
+    )
+    try:
+        return registration["input_artifacts"][original]
+    except KeyError as error:
+        raise ValueError(f"seed643_registered_digest_missing:{path}") from error
 
 
 def authenticate_inputs(
@@ -118,7 +131,8 @@ def authenticate_inputs(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Authenticate accepted archives while withholding exact action rows."""
     for raw, expected in registration["input_artifacts"].items():
-        if experiment_lifecycle.artifact_sha256(Path(raw)) != expected:
+        physical = experiment_lifecycle.registered_input_path(registration, raw)
+        if experiment_lifecycle.artifact_sha256(physical) != expected:
             raise ValueError(f"seed643_input_hash_mismatch:{raw}")
     archives = {
         "seed636": (
@@ -190,8 +204,8 @@ def authenticate_inputs(
         members[label] = authenticate_archive(
             archive,
             sidecar,
-            expected_archive_sha256=registration["input_artifacts"][str(archive)],
-            expected_sidecar_sha256=registration["input_artifacts"][str(sidecar)],
+            expected_archive_sha256=registered_input_digest(registration, archive),
+            expected_sidecar_sha256=registered_input_digest(registration, sidecar),
             expected_experiment_id=exp_id,
             expected_attempt_id=attempt_id,
             retained_members=required,
@@ -796,8 +810,8 @@ def _load_exact_after_search(registration: dict[str, Any]) -> list[dict[str, Any
     members = authenticate_archive(
         archive,
         sidecar,
-        expected_archive_sha256=registration["input_artifacts"][str(archive)],
-        expected_sidecar_sha256=registration["input_artifacts"][str(sidecar)],
+        expected_archive_sha256=registered_input_digest(registration, archive),
+        expected_sidecar_sha256=registered_input_digest(registration, sidecar),
         expected_experiment_id="seed641-prospective-complete-exact-oracle-benchmark",
         expected_attempt_id="attempt-0001",
         retained_members={"primary-results.jsonl"},
