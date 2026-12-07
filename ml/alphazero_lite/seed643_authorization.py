@@ -29,6 +29,13 @@ from ml.alphazero_lite.seed641_authorization import (
 
 EXPERIMENT_ID = "seed643-prospective-controlled-mcts-attribution"
 REGISTRATION_PATH = f"docs/experiments/{EXPERIMENT_ID}/registration.json"
+EXPECTED_EXECUTION_SCOPE = (
+    "Pre-merge synthetic CLI/search regressions and publication of failed attempt-0001 only. "
+    "After this amendment is owner-merged, authorize exactly one corrected attempt-0002: "
+    "exactly 512 states × three unique arms × 128 simulations; no extra states/arms, "
+    "oracle/search-information leakage, training, arena evaluation, candidate promotion, "
+    "population changes, or any subsequent retry/workload."
+)
 ATTEMPT_ID = "attempt-0002"
 EXPECTED_BIN_COUNTS = {"17": 103, "18": 103, "19": 102, "20": 102, "21": 102}
 EXPECTED_MODELS = {
@@ -187,7 +194,7 @@ def authorize_execution(
         source_commit=source_commit,
         registration_path=REGISTRATION_PATH,
         registration=registration,
-        expected_scope=registration["execution_scope"],
+        expected_scope=EXPECTED_EXECUTION_SCOPE,
     )
 
 

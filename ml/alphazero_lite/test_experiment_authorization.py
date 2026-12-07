@@ -75,6 +75,7 @@ def authorization_fixture(monkeypatch: pytest.MonkeyPatch):
         "state": "closed",
         "merged_at": "2026-12-07T12:00:00Z",
         "merged_by": {"login": OWNER},
+        "changed_files": 101,
         "merge_commit_sha": merge,
         "html_url": "https://github.com/useruby/mancala-ai/pull/7401",
         "base": {
@@ -150,6 +151,7 @@ def test_explicit_owner_merge_authorization_binds_pr_and_git_objects(
         "registration_path": REGISTRATION_PATH,
         "execution_scope": SCOPE,
         "source_tree": _git(fixture["repo"], "rev-parse", "HEAD^{tree}"),
+        "changed_files": sorted(row["filename"] for row in fixture["changed_files"]),
     }
     assert len(fixture["changed_files"]) == 101
 
@@ -190,7 +192,36 @@ def test_scope_and_full_changed_file_inventory_are_required(
         _authorize(fixture, expected_scope="different scope")
 
     fixture["api_state"]["changed_files"] = fixture["changed_files"][:100]
-    with pytest.raises(PermissionError, match="does_not_change_registration"):
+    with pytest.raises(PermissionError, match="inventory_incomplete"):
+        _authorize(fixture)
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        (
+            [{"filename": "docs/one.md"}, {"filename": "docs/one.md"}],
+            "changed_file_duplicate",
+        ),
+        ([{"filename": "../outside"}], "changed_filename_invalid"),
+        ([{"filename": "/absolute/path"}], "changed_filename_invalid"),
+        ([{"filename": None}], "changed_filename_invalid"),
+    ],
+)
+def test_changed_file_inventory_rejects_duplicate_and_invalid_names(
+    authorization_fixture, rows: list[dict[str, object]], message: str
+) -> None:
+    fixture = authorization_fixture
+    fixture["pull"]["changed_files"] = len(rows)
+    fixture["api_state"]["changed_files"] = rows
+    with pytest.raises(PermissionError, match=message):
+        _authorize(fixture)
+
+
+def test_changed_file_count_must_match_pull_metadata(authorization_fixture) -> None:
+    fixture = authorization_fixture
+    fixture["pull"]["changed_files"] = 100
+    with pytest.raises(PermissionError, match="inventory_incomplete"):
         _authorize(fixture)
 
 

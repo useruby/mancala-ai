@@ -232,7 +232,30 @@ def authorize_owner_merged_pr(
     files = github_json_pages(
         f"repos/{EXPERIMENT_REPOSITORY}/pulls/{pull_number}/files?per_page=100"
     )
-    if not any(row.get("filename") == path.as_posix() for row in files):
+    expected_file_count = pull.get("changed_files")
+    if type(expected_file_count) is not int or expected_file_count < 0:
+        raise PermissionError("registration_pr_changed_file_count_invalid")
+    filenames: list[str] = []
+    for row in files:
+        filename = row.get("filename") if isinstance(row, dict) else None
+        if not isinstance(filename, str):
+            raise PermissionError("registration_pr_changed_filename_invalid")
+        changed_path = PurePosixPath(filename)
+        if (
+            changed_path.is_absolute()
+            or not changed_path.parts
+            or ".." in changed_path.parts
+            or "\\" in filename
+            or "\0" in filename
+            or changed_path.as_posix() != filename
+        ):
+            raise PermissionError("registration_pr_changed_filename_invalid")
+        filenames.append(filename)
+    if len(set(filenames)) != len(filenames):
+        raise PermissionError("registration_pr_changed_file_duplicate")
+    if len(filenames) != expected_file_count:
+        raise PermissionError("registration_pr_changed_file_inventory_incomplete")
+    if path.as_posix() not in filenames:
         raise PermissionError("registration_pr_does_not_change_registration")
 
     protocol_documents = registration.get("protocol_documents")
@@ -263,6 +286,7 @@ def authorize_owner_merged_pr(
         "registration_path": path.as_posix(),
         "execution_scope": expected_scope,
         "source_tree": _git(root, "rev-parse", f"{source_commit}^{{tree}}"),
+        "changed_files": sorted(filenames),
     }
 
 
