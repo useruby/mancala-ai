@@ -18,7 +18,9 @@ Recovery-0002 was authorized by owner-merged PR [#658](https://github.com/userub
 
 The cohort has 512 fixed states in five equally weighted stone bins (17–21), clustered into opening groups. A is B512/B512, B is S615/S615, and C is S615 prior with B512 value fixed. Regret contrasts are in seeds; negative B−A favors S615. Bootstrap intervals below are descriptive opening-cluster stability intervals, not confidence intervals.
 
-| Arm | Exact optimal | WDL-inferior | Mean selected-action regret |
+**Raw pooled arm summaries** (unweighted across the 512 states; not the registered fixed one-fifth-bin-standardized contrasts):
+
+| Arm | Exact optimal (count; raw pooled %) | WDL-inferior (count; raw pooled %) | Mean selected-action regret (raw pooled) |
 |---|---:|---:|---:|
 | A | 380/512 (74.22%) | 28/512 (5.47%) | 1.2617 |
 | B | 379/512 (74.02%) | 30/512 (5.86%) | 1.2969 |
@@ -27,7 +29,7 @@ The cohort has 512 fixed states in five equally weighted stone bins (17–21), c
 | Registered contrast (fixed one-fifth-bin standardized) | Regret difference | Exact-optimality difference | WDL-inferior difference | Regret bootstrap 95% interval | Exact-optimality bootstrap interval | WDL-inferior bootstrap interval |
 |---|---:|---:|---:|---:|---:|---:|
 | B−A (primary) | **+0.03545** | −0.20 pp | +0.392 pp | [−0.05754, +0.14530] | [−1.479, +1.085] pp | [0, +1.013] pp |
-| C−A (secondary) | **−0.05294** | +0.490 pp | 0.000 pp | [−0.11989, +0.03195] | [−1.231, +1.227] pp | [−0.659, 0] pp |
+| C−A (secondary) | **−0.038758804492670856** | −0.005711022272986838 pp | −0.1941747572815534 pp | [−0.11989, +0.03195] | [−1.231, +1.227] pp | [−0.659, 0] pp |
 
 The registered primary acceptance threshold requires B−A regret **≤ −0.25 seeds** and WDL-inferior difference **≤ +1 percentage point**. The observed regret is +0.03545, so the regret criterion **failed**; the WDL-inferior criterion **passed**. Overall primary positive-label threshold: **not met**. The bootstrap replicates were 20,000, seed `64320261202`, percentile type 7.
 
