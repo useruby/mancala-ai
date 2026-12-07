@@ -1,0 +1,11 @@
+{
+  "error_type": "ValueError",
+  "lifecycle_attempt_id": "recovery-0001",
+  "limitation": "seed642_receipt_physical_copy_missing:ml/alphazero_lite/input_encodings.py",
+  "no_successful_execution_or_scientific_conclusion_claimed": true,
+  "recovery_id": "seed643-post-search-recovery",
+  "schema": "seed643-post-search-recovery-limitation-v1",
+  "source_attempt_classification": "failed; not upgraded",
+  "source_attempt_id": "attempt-0002",
+  "status": "recovery_blocked"
+}

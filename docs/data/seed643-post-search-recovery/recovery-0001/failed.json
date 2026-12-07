@@ -1,0 +1,34 @@
+{
+  "attempt_id": "recovery-0001",
+  "completed_at": "2026-12-07T15:37:47.133247+00:00",
+  "elapsed_seconds": 4.258428026922047,
+  "exit_status": 1,
+  "experiment_id": "seed643-post-search-recovery",
+  "free_disk_bytes_before": 525251579904,
+  "manifest_sha256": "37aed8661cde85e3ab59f4483ba51373142e7dc3878d0b40c24c1b1ee759affe",
+  "output_sha256": {},
+  "reason": "nonzero_exit_status",
+  "resource_usage_after": {
+    "max_rss_platform_units": 203524,
+    "system_cpu_seconds": 1.682632,
+    "user_cpu_seconds": 2.446967
+  },
+  "resource_usage_before": {
+    "max_rss_platform_units": 53260,
+    "system_cpu_seconds": 0.037281,
+    "user_cpu_seconds": 0.007977999999999999
+  },
+  "resource_usage_delta": {
+    "max_rss_platform_units": 203524,
+    "max_rss_scope": "supervisor_children_high_water_including_prior_children",
+    "system_cpu_seconds": 1.645351,
+    "user_cpu_seconds": 2.438989
+  },
+  "schema": "mancala-experiment-attempt-result-v1",
+  "source_commit": "2b6574a77c45a3319973a0dc6e9dbf48d51f457e",
+  "started_at": "2026-12-07T15:37:42.874074+00:00",
+  "started_sha256": "65bc5f209fc01847f0ff5a0fab49d16dae4f719ccd25e31e83392902b2cc988d",
+  "status": "failed",
+  "stderr_sha256": "d6bde39c47404670d72e0fe87a4cdad35bbcb244f0221631d915112970a21324",
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

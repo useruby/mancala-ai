@@ -1,0 +1,28 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/ml/alphazero_lite/seed643_post_search_recovery.py", line 1105, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/ml/alphazero_lite/seed643_post_search_recovery.py", line 1099, in main
+    result = run_recovery_attempt(args.attempt_dir)
+  File "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/ml/alphazero_lite/seed643_post_search_recovery.py", line 1041, in run_recovery_attempt
+    return _run_recovery_attempt(attempt_dir)
+  File "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/ml/alphazero_lite/seed643_post_search_recovery.py", line 1027, in _run_recovery_attempt
+    result = _recover_with_limits(
+        registration_path=source_registration_path,
+    ...<2 lines>...
+        output_dir=attempt_dir / "recovery-output",
+    )
+  File "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/ml/alphazero_lite/seed643_post_search_recovery.py", line 505, in _recover_with_limits
+    copied_authorization = authenticate_inputs(
+        copied_registration, source_commit=registration["base_commit"]
+    )
+  File "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/ml/alphazero_lite/seed643_mcts_attribution.py", line 214, in authenticate_inputs
+    receipts = authenticate_accepted_receipts(registration, members)
+  File "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/ml/alphazero_lite/seed642_raw_policy_exact_quality.py", line 862, in authenticate_accepted_receipts
+    if artifact_sha256(input_path(relative)) != expected_hash:
+                       ~~~~~~~~~~^^^^^^^^^^
+  File "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/ml/alphazero_lite/seed642_raw_policy_exact_quality.py", line 731, in input_path
+    raise ValueError(f"seed642_receipt_physical_copy_missing:{relative}")
+ValueError: seed642_receipt_physical_copy_missing:ml/alphazero_lite/input_encodings.py
