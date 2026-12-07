@@ -65,6 +65,7 @@ def test_registration_authorization_requires_owner_merge_and_bound_protocols(
         "merged_at": "2026-12-01T00:00:00Z",
         "merged_by": {"login": "useruby"},
         "merge_commit_sha": merge,
+        "changed_files": 1,
         "base": {
             "ref": "main",
             "sha": base,
@@ -82,10 +83,15 @@ def test_registration_authorization_requires_owner_merge_and_bound_protocols(
         ],
     }
     monkeypatch.setattr(
-        authorization, "_github_json", lambda endpoint: responses[endpoint]
+        experiment_lifecycle, "github_json", lambda endpoint: responses[endpoint]
+    )
+    monkeypatch.setattr(
+        experiment_lifecycle,
+        "github_json_pages",
+        lambda endpoint: responses[endpoint],
     )
     pull["merged_by"] = {"login": "other-user"}
-    with pytest.raises(PermissionError, match="metadata_invalid"):
+    with pytest.raises(PermissionError, match="pr_metadata_invalid"):
         authorization.authorize_execution(destination, merge, 6999)
     pull["merged_by"] = {"login": "useruby"}
     receipt = authorization.authorize_execution(destination, merge, 6999)
@@ -93,7 +99,7 @@ def test_registration_authorization_requires_owner_merge_and_bound_protocols(
     assert receipt["merge_commit"] == merge
     assert receipt["merged_by"] == "useruby"
 
-    with pytest.raises(PermissionError, match="metadata_invalid"):
+    with pytest.raises(PermissionError, match="pr_metadata_invalid"):
         authorization.authorize_execution(destination, merge, 6998)
     for update in (
         {"state": "open"},
@@ -109,13 +115,15 @@ def test_registration_authorization_requires_owner_merge_and_bound_protocols(
     ):
         original = dict(pull)
         pull.update(update)
-        with pytest.raises(PermissionError, match="metadata_invalid"):
+        with pytest.raises(PermissionError, match="pr_metadata_invalid"):
             authorization.authorize_execution(destination, merge, 6999)
         pull.clear()
         pull.update(original)
     responses[f"repos/{authorization.REPOSITORY}/pulls/6999/files?per_page=100"] = []
-    with pytest.raises(PermissionError, match="amendment_missing"):
+    pull["changed_files"] = 0
+    with pytest.raises(PermissionError, match="does_not_change_registration"):
         authorization.authorize_execution(destination, merge, 6999)
+    pull["changed_files"] = 1
     responses[f"repos/{authorization.REPOSITORY}/pulls/6999/files?per_page=100"] = [
         {"filename": authorization.REGISTRATION_PATH}
     ]
@@ -151,6 +159,31 @@ def test_registration_authorization_requires_owner_merge_and_bound_protocols(
     )
     with pytest.raises(PermissionError, match="protocol_hash_mismatch"):
         authorization.authorize_execution(destination, mismatched_merge, 6999)
+
+
+def test_seed643_adapter_rejects_mismatched_declared_execution_scope(
+    tmp_path: Path,
+) -> None:
+    repository = tmp_path / "scope-mismatch"
+    repository.mkdir()
+    _git(repository, "init", "-b", "main")
+    _git(repository, "config", "user.name", "Seed 643 scope test")
+    _git(repository, "config", "user.email", "seed643-scope@example.invalid")
+    registration = json.loads(REGISTRATION.read_bytes())
+    registration["execution_scope"] = "Tampered: " + registration["execution_scope"]
+    for relative in registration["protocol_documents"]:
+        target = repository / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((PROJECT_ROOT / relative).read_bytes())
+    target = repository / authorization.REGISTRATION_PATH
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(registration, indent=2, sort_keys=True) + "\n")
+    _git(repository, "add", "docs")
+    _git(repository, "commit", "-m", "synthetic Seed 643 scope mismatch")
+    source_commit = _git(repository, "rev-parse", "HEAD")
+
+    with pytest.raises(PermissionError, match="execution_scope_mismatch"):
+        authorization.authorize_execution(target, source_commit, pull_number=7402)
 
 
 def test_registration_authorizes_only_attempt_0002_bound_to_failed_attempt() -> None:
@@ -315,6 +348,7 @@ def test_domain_freeze_binds_authorized_seed643_search_contract(
         "merged_at": "2026-12-01T00:00:00Z",
         "merged_by": {"login": "useruby"},
         "merge_commit_sha": merge,
+        "changed_files": 1,
         "base": {
             "ref": "main",
             "sha": base,
@@ -331,7 +365,12 @@ def test_domain_freeze_binds_authorized_seed643_search_contract(
         ],
     }
     monkeypatch.setattr(
-        authorization, "_github_json", lambda endpoint: responses[endpoint]
+        experiment_lifecycle, "github_json", lambda endpoint: responses[endpoint]
+    )
+    monkeypatch.setattr(
+        experiment_lifecycle,
+        "github_json_pages",
+        lambda endpoint: responses[endpoint],
     )
     monkeypatch.setattr(
         authorization, "_validate_registered_inputs", lambda _registration: None

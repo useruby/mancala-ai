@@ -27,6 +27,8 @@ from typing import Any
 SCHEMA = "mancala-experiment-attempt-v1"
 REGISTRATION_SCHEMA = "mancala-experiment-registration-v1"
 WORKTREE_REGISTRATION_SCHEMA = "mancala-experiment-worktree-registration-v1"
+EXPERIMENT_REPOSITORY = "useruby/mancala-ai"
+EXPERIMENT_OWNER = "useruby"
 DEFAULT_WORKTREE_ROOT = Path(
     os.environ.get("MANCALA_EXPERIMENT_WORKTREE_ROOT", ".worktrees")
 )
@@ -128,6 +130,164 @@ def _git_bytes(root: Path, *args: str) -> bytes:
         check=True,
         capture_output=True,
     ).stdout
+
+
+def github_json(endpoint: str) -> Any:
+    """Fetch one authenticated GitHub API JSON response with ``gh``."""
+    result = subprocess.run(
+        ["gh", "api", endpoint], check=True, capture_output=True, text=True
+    )
+    return json.loads(result.stdout)
+
+
+def github_json_pages(endpoint: str) -> list[Any]:
+    """Fetch and flatten every page from a GitHub endpoint using ``gh``."""
+    result = subprocess.run(
+        ["gh", "api", "--paginate", "--slurp", endpoint],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    pages = json.loads(result.stdout)
+    if not isinstance(pages, list) or any(not isinstance(page, list) for page in pages):
+        raise ValueError("github_paginated_response_must_be_arrays")
+    return [item for page in pages for item in page]
+
+
+def is_git_ancestor(root: Path, ancestor: str, descendant: str) -> bool:
+    """Return whether one commit is an ancestor of another in ``root``."""
+    result = subprocess.run(
+        ["git", "-C", str(root), "merge-base", "--is-ancestor", ancestor, descendant],
+        capture_output=True,
+    )
+    if result.returncode not in (0, 1):
+        raise subprocess.CalledProcessError(result.returncode, result.args)
+    return result.returncode == 0
+
+
+def authorize_owner_merged_pr(
+    repo_root: Path,
+    *,
+    pull_number: int,
+    source_commit: str,
+    registration_path: str,
+    registration: dict[str, Any],
+    expected_scope: str,
+) -> dict[str, Any]:
+    """Authenticate a specific owner-merged registration PR and its Git objects.
+
+    Experiment-specific registration validation and any recovery/corrective
+    scope decisions remain the caller's responsibility. The shared check binds
+    the declared execution scope, PR metadata, ancestry, registration blob,
+    protocol blobs, and changed-file inventory to the exact source commit.
+    """
+    if type(pull_number) is not int or pull_number <= 0:
+        raise PermissionError("registration_pr_number_invalid")
+    path = PurePosixPath(registration_path)
+    if path.is_absolute() or not path.parts or ".." in path.parts:
+        raise PermissionError("registration_path_invalid")
+    if registration.get("experiment_id") != path.parent.name:
+        raise PermissionError("registration_experiment_identity_mismatch")
+    if registration.get("execution_scope") != expected_scope:
+        raise PermissionError("registration_execution_scope_mismatch")
+
+    root = repo_root.resolve(strict=True)
+    try:
+        committed = _git(root, "rev-parse", "--verify", f"{source_commit}^{{commit}}")
+    except subprocess.CalledProcessError as error:
+        raise PermissionError("registration_source_commit_invalid") from error
+    if committed != source_commit:
+        raise PermissionError("registration_source_commit_invalid")
+    registration_raw = (root / Path(*path.parts)).read_bytes()
+    if json.loads(registration_raw) != registration:
+        raise PermissionError("registration_object_mismatch")
+    if (
+        _git_bytes(root, "show", f"{source_commit}:{path.as_posix()}")
+        != registration_raw
+    ):
+        raise PermissionError("registration_blob_mismatch")
+
+    pull = github_json(f"repos/{EXPERIMENT_REPOSITORY}/pulls/{pull_number}")
+    base = pull.get("base", {})
+    head = pull.get("head", {})
+    base_sha = base.get("sha")
+    head_sha = head.get("sha")
+    if (
+        pull.get("number") != pull_number
+        or pull.get("state") != "closed"
+        or not pull.get("merged_at")
+        or pull.get("merged_by", {}).get("login") != EXPERIMENT_OWNER
+        or pull.get("merge_commit_sha") != source_commit
+        or base.get("ref") != "main"
+        or base.get("repo", {}).get("full_name") != EXPERIMENT_REPOSITORY
+        or not isinstance(base_sha, str)
+        or not isinstance(head_sha, str)
+        or _git(root, "rev-parse", "--verify", f"{base_sha}^{{commit}}") != base_sha
+        or _git(root, "rev-parse", "--verify", f"{head_sha}^{{commit}}") != head_sha
+        or not is_git_ancestor(root, base_sha, source_commit)
+        or not is_git_ancestor(root, head_sha, source_commit)
+    ):
+        raise PermissionError("registration_pr_metadata_invalid")
+
+    files = github_json_pages(
+        f"repos/{EXPERIMENT_REPOSITORY}/pulls/{pull_number}/files?per_page=100"
+    )
+    expected_file_count = pull.get("changed_files")
+    if type(expected_file_count) is not int or expected_file_count < 0:
+        raise PermissionError("registration_pr_changed_file_count_invalid")
+    filenames: list[str] = []
+    for row in files:
+        filename = row.get("filename") if isinstance(row, dict) else None
+        if not isinstance(filename, str):
+            raise PermissionError("registration_pr_changed_filename_invalid")
+        changed_path = PurePosixPath(filename)
+        if (
+            changed_path.is_absolute()
+            or not changed_path.parts
+            or ".." in changed_path.parts
+            or "\\" in filename
+            or "\0" in filename
+            or changed_path.as_posix() != filename
+        ):
+            raise PermissionError("registration_pr_changed_filename_invalid")
+        filenames.append(filename)
+    if len(set(filenames)) != len(filenames):
+        raise PermissionError("registration_pr_changed_file_duplicate")
+    if len(filenames) != expected_file_count:
+        raise PermissionError("registration_pr_changed_file_inventory_incomplete")
+    if path.as_posix() not in filenames:
+        raise PermissionError("registration_pr_does_not_change_registration")
+
+    protocol_documents = registration.get("protocol_documents")
+    if not isinstance(protocol_documents, dict) or not protocol_documents:
+        raise PermissionError("registration_protocol_documents_missing")
+    for relative, expected_hash in protocol_documents.items():
+        protocol_path = PurePosixPath(relative)
+        if (
+            not isinstance(relative, str)
+            or protocol_path.is_absolute()
+            or not protocol_path.parts
+            or ".." in protocol_path.parts
+            or not isinstance(expected_hash, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", expected_hash)
+        ):
+            raise PermissionError("registration_protocol_identity_invalid")
+        blob = _git_bytes(root, "show", f"{source_commit}:{protocol_path.as_posix()}")
+        if hashlib.sha256(blob).hexdigest() != expected_hash:
+            raise PermissionError(f"registration_protocol_hash_mismatch:{relative}")
+
+    return {
+        "pull_number": pull_number,
+        "pr_url": pull.get("html_url"),
+        "merge_commit": source_commit,
+        "merged_at": pull["merged_at"],
+        "merged_by": EXPERIMENT_OWNER,
+        "registration_sha256": hashlib.sha256(registration_raw).hexdigest(),
+        "registration_path": path.as_posix(),
+        "execution_scope": expected_scope,
+        "source_tree": _git(root, "rev-parse", f"{source_commit}^{{tree}}"),
+        "changed_files": sorted(filenames),
+    }
 
 
 def _safe_identity(value: str, label: str) -> str:
