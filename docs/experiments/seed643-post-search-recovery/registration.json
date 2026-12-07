@@ -1,15 +1,16 @@
 {
   "acceptance_criteria": [
     "Authenticate the immutable attempt-0002 archive, sidecar, manifest, failed terminal, and complete physical member inventory; preserve all originals unchanged.",
+    "Authenticate recovery-0001's failed manifest, failed terminal, archive, archive sidecar, and reference by registered digests and complete archive inventory; preserve all prior recovery evidence unchanged.",
     "Reconstruct all 1,536 state-arm searches and 196,608 simulation traces exclusively from recorded evidence, including model-forward replay, source routing, PUCT selections, terminal outcomes, and backups.",
     "Load Seed 642 joined-results.jsonl from its accepted archive and independently reproduce the originally registered metrics, bootstrap intervals, and threshold evaluations.",
     "Publish limitations for every acceptance criterion that cannot be reconstructed; preserve attempt-0002's failed classification and distinguish lifecycle resource measurements from unavailable domain receipt measurements."
   ],
   "artifact_retention_class": "Create-only separately bound recovery report, verifier results, reconstructed metrics, and audit evidence; preserve original failed archive and terminal unchanged.",
-  "recovery_output_id": "recovery-0001",
+  "recovery_output_id": "recovery-0002",
   "source_attempt_id": "attempt-0002",
   "authorization_reference": null,
-  "authorization_scope": "After owner merge only: authenticate and read preserved attempt-0002 evidence; run already-registered post-search analysis and independent reconstruction; write create-only recovery outputs under a separate recovery directory bound to source, input digests, resource freeze, and this authorization. Model inference is permitted solely as independent replay of recorded network expansions.",
+  "authorization_scope": "After owner merge only: authenticate the registered Seed 643 attempt-0002 evidence and the failed recovery-0001 manifest, terminal, archive, and sidecar; execute exactly one recovery-0002 post-search analysis and independent reconstruction under the unchanged scientific scope, methods, thresholds, and resource budgets. Write only to the create-only recovery-0002 directory. Model inference is permitted solely as independent replay of recorded network expansions. No further recovery attempt is authorized.",
   "base_commit": "11bf8d22db9f41956f695b08bb3befb1539f5c44",
   "branch": "experiment/seed643-post-search-recovery",
   "checkpoint_identity": null,
@@ -20,6 +21,11 @@
     "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/docs/experiments/seed643-prospective-controlled-mcts-attribution/registration.json": "bf32e01e97c46a4992237f7ac5cad94d2e6b5335a2aa293f2e231dedc24c0ba5",
     "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0002/manifest.json": "e548eca16b3cccccf67a311760e83d8ac144890bde8f126c90a5608897cd61b7",
     "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0002/failed.json": "0b39cd501aa7eaf451839d75a6d9558950493618a4991d719193edad268fb30c",
+    "/home/alex/Mancala/ai/docs/data/seed643-post-search-recovery/recovery-0001/manifest.json": "37aed8661cde85e3ab59f4483ba51373142e7dc3878d0b40c24c1b1ee759affe",
+    "/home/alex/Mancala/ai/docs/data/seed643-post-search-recovery/recovery-0001/failed.json": "13d779531181633bf46d369465ee4be3b63707e2bd4b5a20b73e8e007b3b0512",
+    "/home/alex/Mancala/ai/docs/data/seed643-post-search-recovery/recovery-0001/archive-reference.json": "bc10955ab850331e3050418f8c9ed674cbc1b07a16aa0101920666f7f59096bf",
+    "/home/alex/mancala-ai-experiment-archives/seed643-post-search-recovery--recovery-0001.tar.zst": "8d5a560538dcd0afd2f04abba56068053d3a836deab9aad025209bbc5216ca18",
+    "/home/alex/mancala-ai-experiment-archives/seed643-post-search-recovery--recovery-0001.archive-manifest.json": "ac535a4bcd5e25e465bea2c87cb793e74c6d398ccd6f00dd6cfd782a19b6fa5f",
     "/home/alex/mancala-ai-experiment-archives/seed643-prospective-controlled-mcts-attribution--attempt-0002.tar.zst": "30b41a0a1bfaa7b2379585f902683478534ea141b135f666f68c4082bc03c041",
     "/home/alex/mancala-ai-experiment-archives/seed643-prospective-controlled-mcts-attribution--attempt-0002.archive-manifest.json": "e6bc60ae64eac513f80c558b7eecc6b9911289e60e864533879208e93659deee",
     "/home/alex/mancala-ai-experiment-archives/seed615-authenticated-model-artifacts--036e45d3.tar": "8808f395edb33c2e9877d8d53bc25e11b38d58aef5dc0fd6339f7e55c9067044",
@@ -31,13 +37,27 @@
     "failed_terminal": "docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0002/failed.json",
     "search_archive": "immutable original attempt-0002 archive and sidecar, authenticated by their recorded digests and complete physical-copy inventory",
     "seed642_results": "joined-results.jsonl from the accepted Seed 642 archive, authenticated against its accepted archive manifest",
-    "source_registration": "docs/experiments/seed643-prospective-controlled-mcts-attribution/registration.json"
+    "source_registration": "docs/experiments/seed643-prospective-controlled-mcts-attribution/registration.json",
+    "recovery_0001_failure": {
+      "/home/alex/Mancala/ai/docs/data/seed643-post-search-recovery/recovery-0001/manifest.json": "37aed8661cde85e3ab59f4483ba51373142e7dc3878d0b40c24c1b1ee759affe",
+      "/home/alex/Mancala/ai/docs/data/seed643-post-search-recovery/recovery-0001/failed.json": "13d779531181633bf46d369465ee4be3b63707e2bd4b5a20b73e8e007b3b0512",
+      "/home/alex/Mancala/ai/docs/data/seed643-post-search-recovery/recovery-0001/archive-reference.json": "bc10955ab850331e3050418f8c9ed674cbc1b07a16aa0101920666f7f59096bf",
+      "/home/alex/mancala-ai-experiment-archives/seed643-post-search-recovery--recovery-0001.tar.zst": "8d5a560538dcd0afd2f04abba56068053d3a836deab9aad025209bbc5216ca18",
+      "/home/alex/mancala-ai-experiment-archives/seed643-post-search-recovery--recovery-0001.archive-manifest.json": "ac535a4bcd5e25e465bea2c87cb793e74c6d398ccd6f00dd6cfd782a19b6fa5f"
+    }
+  },
+  "historical_source_dependencies": {
+    "seed639_input_encoder": {
+      "git_commit": "0708e381c9ba55f6f1dcdc26ea2fd29ae2377580",
+      "path": "ml/alphazero_lite/input_encodings.py",
+      "sha256": "0a4f56ed60f0c2ed6b93a673dbc0850a966a907912dc26edd092bfd1ac209dbe"
+    }
   },
   "objective": "Authenticate preserved Seed 643 attempt-0002 artifacts, independently replay its recorded network expansions and PUCT traces, and reconstruct the originally registered metrics and criteria.",
   "prohibitions": [
-    "No attempt-0003.",
+    "No Seed 643 attempt-0003. Exactly one recovery-0002 is authorized after owner merge; no recovery-0003 or any further recovery attempt.",
     "No new MCTS simulations, search, oracle queries, training, evaluation games, population changes, scientific threshold changes, or candidate promotion.",
-    "Do not modify or overwrite attempt-0002, its archive, sidecar, manifest, failed terminal, or any prior recovery output.",
+    "Do not modify or overwrite attempt-0001, attempt-0002, their archives, sidecars, manifests, or failed terminals; preserve recovery-0001 and all of its output and archive evidence unchanged.",
     "Do not fabricate a successful execution receipt, replace the failed terminal, waive acceptance criteria, or classify the original execution as successful."
   ],
   "random_seeds": [

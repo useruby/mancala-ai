@@ -57,6 +57,7 @@ from ml.alphazero_lite.verify_seed643_mcts_attribution import (
 
 RECOVERY_ID = "seed643-post-search-recovery"
 ATTEMPT_ID = "attempt-0002"
+RECOVERY_ATTEMPT_ID = "recovery-0002"
 EXPECTED_SEARCHES = 1536
 EXPECTED_SIMULATIONS = 196608
 RECOVERY_CPU_LIMIT_SECONDS = 14400
@@ -70,6 +71,15 @@ SEED642_ARCHIVE = (
     "seed642-prospective-raw-policy-exact-quality-diagnostic--attempt-0001.tar.zst"
 )
 SEED642_SIDECAR = "seed642-prospective-raw-policy-exact-quality-diagnostic--attempt-0001.archive-manifest.json"
+HISTORICAL_ENCODER_PATH = "ml/alphazero_lite/input_encodings.py"
+HISTORICAL_ENCODER_COMMIT = "0708e381c9ba55f6f1dcdc26ea2fd29ae2377580"
+HISTORICAL_ENCODER_SHA256 = (
+    "0a4f56ed60f0c2ed6b93a673dbc0850a966a907912dc26edd092bfd1ac209dbe"
+)
+RECOVERY_0001_ARCHIVE = "seed643-post-search-recovery--recovery-0001.tar.zst"
+RECOVERY_0001_SIDECAR = (
+    "seed643-post-search-recovery--recovery-0001.archive-manifest.json"
+)
 
 
 def _read_copy(copied: dict[str, Path], suffix: str) -> Path:
@@ -101,6 +111,291 @@ def _registration_on_copies(
     result = dict(registration)
     result["physical_input_path_map"] = aliases
     return result
+
+
+def _bind_historical_source_dependencies(
+    registration: dict[str, Any],
+    recovery_registration: dict[str, Any],
+    physical_copy_root: Path,
+    repository_root: Path,
+) -> dict[str, Any]:
+    """Bind the receipt-required encoder to its registered historical Git blob."""
+    expected = recovery_registration.get("historical_source_dependencies", {}).get(
+        "seed639_input_encoder", {}
+    )
+    if expected != {
+        "git_commit": HISTORICAL_ENCODER_COMMIT,
+        "path": HISTORICAL_ENCODER_PATH,
+        "sha256": HISTORICAL_ENCODER_SHA256,
+    }:
+        raise PermissionError(
+            "seed643_recovery_historical_encoder_registration_invalid"
+        )
+    if not _is_ancestor(
+        repository_root, HISTORICAL_ENCODER_COMMIT, registration["base_commit"]
+    ):
+        raise ValueError("seed643_recovery_historical_encoder_commit_not_ancestral")
+    raw = _git_bytes(
+        repository_root,
+        "show",
+        f"{HISTORICAL_ENCODER_COMMIT}:{HISTORICAL_ENCODER_PATH}",
+    )
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != HISTORICAL_ENCODER_SHA256:
+        raise ValueError("seed643_recovery_historical_encoder_identity_mismatch")
+    destination = physical_copy_root / "historical-source" / "input_encodings.py"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with destination.open("xb") as stream:
+        stream.write(raw)
+        stream.flush()
+        os.fsync(stream.fileno())
+    original = str(repository_root / HISTORICAL_ENCODER_PATH)
+    result = dict(registration)
+    result["input_artifacts"] = dict(registration["input_artifacts"])
+    result["input_artifacts"][original] = digest
+    result["physical_input_path_map"] = dict(
+        registration.get("physical_input_path_map", {})
+    )
+    result["physical_input_path_map"][original] = str(destination)
+    return result
+
+
+def _verify_recovery_0001_failure(
+    copied: dict[str, Path], registration: dict[str, Any]
+) -> dict[str, Any]:
+    """Authenticate the immutable recovery-0001 failed terminal and archive."""
+    bindings = registration.get("input_bindings", {}).get("recovery_0001_failure", {})
+    manifest_path = _read_copy(copied, "/recovery-0001/manifest.json")
+    failed_path = _read_copy(copied, "/recovery-0001/failed.json")
+    reference_path = _read_copy(copied, "/recovery-0001/archive-reference.json")
+    archive_path = _read_copy(copied, RECOVERY_0001_ARCHIVE)
+    sidecar_path = _read_copy(copied, RECOVERY_0001_SIDECAR)
+    manifest = json.loads(manifest_path.read_bytes())
+    failed = json.loads(failed_path.read_bytes())
+    reference = json.loads(reference_path.read_bytes())
+    sidecar = json.loads(sidecar_path.read_bytes())
+    verified = experiment_lifecycle.verify_archive(archive_path, sidecar_path)
+    sidecar_members = {item["path"]: item for item in sidecar["files"]}
+    if (
+        manifest.get("experiment_id") != RECOVERY_ID
+        or manifest.get("attempt_id") != "recovery-0001"
+        or failed.get("experiment_id") != RECOVERY_ID
+        or failed.get("attempt_id") != "recovery-0001"
+        or failed.get("status") != "failed"
+        or failed.get("manifest_sha256")
+        != hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+        or reference.get("attempt_id") != "recovery-0001"
+        or reference.get("verified") is not True
+        or reference.get("archive_sha256")
+        != hashlib.sha256(archive_path.read_bytes()).hexdigest()
+        or reference.get("archive_manifest_sha256")
+        != hashlib.sha256(sidecar_path.read_bytes()).hexdigest()
+        or verified.get("experiment_id") != RECOVERY_ID
+        or verified.get("attempt_id") != "recovery-0001"
+        or verified.get("verified") is not True
+        or sidecar.get("attempt_verification", {}).get("status") != "failed"
+        or sidecar.get("attempt_verification", {}).get("verified") is not True
+        or sidecar.get("manifest_sha256")
+        != hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+        or sidecar_members.get("manifest.json", {}).get("sha256")
+        != hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+        or sidecar_members.get("failed.json", {}).get("sha256")
+        != hashlib.sha256(failed_path.read_bytes()).hexdigest()
+        or any(
+            registration["input_artifacts"].get(path) != digest
+            for path, digest in bindings.items()
+        )
+    ):
+        raise ValueError("seed643_recovery_0001_failure_binding_invalid")
+    return {
+        "attempt_id": "recovery-0001",
+        "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+        "failed_terminal_sha256": hashlib.sha256(failed_path.read_bytes()).hexdigest(),
+        "archive_sha256": hashlib.sha256(archive_path.read_bytes()).hexdigest(),
+        "archive_manifest_sha256": hashlib.sha256(
+            sidecar_path.read_bytes()
+        ).hexdigest(),
+        "archive_member_count": len(sidecar["files"]),
+        "status": "failed; preserved",
+    }
+
+
+def authenticate_registered_inputs(
+    registration_path: Path,
+    recovery_registration_path: Path,
+    physical_copy_root: Path,
+) -> dict[str, Any]:
+    """Run the shared production authentication pipeline on disposable copies."""
+    registration = json.loads(registration_path.read_bytes())
+    recovery_registration = json.loads(recovery_registration_path.read_bytes())
+    validate_registration(registration)
+    if (
+        recovery_registration.get("experiment_id") != RECOVERY_ID
+        or recovery_registration.get("recovery_scope")
+        != "post_search_analysis_and_verification_only"
+        or recovery_registration.get("source_attempt_id") != ATTEMPT_ID
+        or recovery_registration.get("recovery_output_id") != RECOVERY_ATTEMPT_ID
+    ):
+        raise PermissionError("seed643_recovery_scope_invalid")
+
+    recovery_inputs = recovery_registration.get("input_artifacts")
+    if not isinstance(recovery_inputs, dict) or not recovery_inputs:
+        raise PermissionError("seed643_recovery_input_inventory_missing")
+    registered_input_count = len(
+        set(registration["input_artifacts"]) | set(recovery_inputs)
+    )
+    physical_copy_root.mkdir(parents=True, exist_ok=False)
+    source_copies = _copy_registered_inputs(
+        registration, physical_copy_root / "registered-source-inputs"
+    )
+    source_input_paths = set(registration["input_artifacts"])
+    missing_recovery_inputs = {
+        path: digest
+        for path, digest in recovery_inputs.items()
+        if path not in source_input_paths
+    }
+    for path, digest in recovery_inputs.items():
+        if (
+            path in source_input_paths
+            and registration["input_artifacts"][path] != digest
+        ):
+            raise PermissionError(f"seed643_recovery_registered_digest_conflict:{path}")
+    recovery_copies: dict[str, Path] = {}
+    if missing_recovery_inputs:
+        recovery_copies = _copy_registered_inputs(
+            {"input_artifacts": missing_recovery_inputs},
+            physical_copy_root / "recovery-source-inputs",
+        )
+    copied = source_copies | recovery_copies
+    copied_registration = _registration_on_copies(registration, copied, recovery_inputs)
+    copied_registration["input_artifacts"] |= recovery_inputs
+    copied_registration["require_physical_input_copies"] = True
+    copied_registration = _bind_historical_source_dependencies(
+        copied_registration,
+        recovery_registration,
+        physical_copy_root,
+        registration_path.parents[3].resolve(strict=True),
+    )
+    if set(copied_registration["input_artifacts"]) != set(
+        copied_registration["physical_input_path_map"]
+    ):
+        raise ValueError("seed643_recovery_physical_input_mapping_incomplete")
+    prior_failure = _verify_recovery_0001_failure(copied, recovery_registration)
+
+    model_archive_copy = _read_copy(
+        copied, "seed615-authenticated-model-artifacts--036e45d3.tar"
+    )
+    copied_registration["model_artifact_bundle"] = dict(
+        registration["model_artifact_bundle"]
+    )
+    copied_registration["model_artifact_bundle"]["archive_path"] = str(
+        model_archive_copy
+    )
+    source_registration_copy = _read_copy(
+        copied,
+        "docs/experiments/seed643-prospective-controlled-mcts-attribution/registration.json",
+    )
+    source_registration_raw = source_registration_copy.read_bytes()
+    if source_registration_raw != registration_path.read_bytes():
+        raise ValueError("seed643_recovery_source_registration_copy_mismatch")
+    copied_registration["source_registration_sha256"] = hashlib.sha256(
+        source_registration_raw
+    ).hexdigest()
+    copied_registration["recovery_registration_sha256"] = hashlib.sha256(
+        recovery_registration_path.read_bytes()
+    ).hexdigest()
+    copied_registration["recovery_input_artifacts"] = recovery_inputs
+    copied_registration["recovery_output_id"] = recovery_registration[
+        "recovery_output_id"
+    ]
+    copied_registration["prior_recovery_failure"] = prior_failure
+
+    search_archive_copy = _read_copy(copied, SEARCH_ARCHIVE)
+    seed642_archive_copy = _read_copy(copied, SEED642_ARCHIVE)
+    copied_registration["search_archive_sha256"] = hashlib.sha256(
+        search_archive_copy.read_bytes()
+    ).hexdigest()
+    copied_registration["seed642_archive_sha256"] = hashlib.sha256(
+        seed642_archive_copy.read_bytes()
+    ).hexdigest()
+    accepted_members, accepted_receipts = authenticate_inputs(
+        copied_registration, source_commit=registration["base_commit"]
+    )
+    search_members = _read_archive_copy(
+        copied_registration,
+        copied,
+        "seed643_attempt_0002",
+        SEARCH_ARCHIVE,
+        SEARCH_SIDECAR,
+        "seed643-prospective-controlled-mcts-attribution",
+        ATTEMPT_ID,
+        {"search-records.jsonl", "network-expansions.jsonl", "simulation-traces.jsonl"},
+        expected_status="failed",
+    )
+    seed642_members = _read_archive_copy(
+        copied_registration,
+        copied,
+        "seed642_accepted_archive",
+        SEED642_ARCHIVE,
+        SEED642_SIDECAR,
+        "seed642-prospective-raw-policy-exact-quality-diagnostic",
+        "attempt-0001",
+        {"joined-results.jsonl"},
+    )
+
+    manifest_path = _read_copy(copied, "/attempt-0002/manifest.json")
+    failed_path = _read_copy(copied, "/attempt-0002/failed.json")
+    manifest = json.loads(manifest_path.read_bytes())
+    failed = json.loads(failed_path.read_bytes())
+    search_sidecar_copy = _read_copy(copied, SEARCH_SIDECAR)
+    archive_inventory = experiment_lifecycle.verify_archive(
+        search_archive_copy, search_sidecar_copy
+    )
+    sidecar = json.loads(search_sidecar_copy.read_bytes())
+    sidecar_files = {item["path"]: item for item in sidecar["files"]}
+    if (
+        manifest.get("attempt_id") != ATTEMPT_ID
+        or failed.get("status") != "failed"
+        or archive_inventory.get("experiment_id") != registration["experiment_id"]
+        or archive_inventory.get("attempt_id") != ATTEMPT_ID
+        or sidecar.get("manifest_sha256")
+        != hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+        or sidecar_files.get("manifest.json", {}).get("sha256")
+        != hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+        or sidecar_files.get("failed.json", {}).get("sha256")
+        != hashlib.sha256(failed_path.read_bytes()).hexdigest()
+        or sidecar.get("attempt_verification", {}).get("status") != "failed"
+        or sidecar.get("attempt_verification", {}).get("verified") is not True
+        or sidecar.get("attempt_verification", {}).get("input_artifacts_verified")
+        is not True
+    ):
+        raise ValueError("seed643_original_failed_attempt_binding_invalid")
+
+    authenticated_inputs = {
+        source: experiment_lifecycle.artifact_sha256(path)
+        for source, path in copied.items()
+    }
+    encoder_original = str(
+        registration_path.parents[3].resolve(strict=True) / HISTORICAL_ENCODER_PATH
+    )
+    authenticated_inputs[encoder_original] = HISTORICAL_ENCODER_SHA256
+    for path, digest in recovery_registration["input_artifacts"].items():
+        authenticated_inputs[path] = digest
+    return {
+        "registration": copied_registration,
+        "recovery_registration": recovery_registration,
+        "registered_input_count": registered_input_count,
+        "copied": copied,
+        "accepted_members": accepted_members,
+        "accepted_receipts": accepted_receipts,
+        "search_members": search_members,
+        "seed642_members": seed642_members,
+        "manifest": manifest,
+        "failed_terminal": failed,
+        "failed_terminal_sha256": hashlib.sha256(failed_path.read_bytes()).hexdigest(),
+        "prior_recovery_failure": prior_failure,
+        "authenticated_physical_inputs": authenticated_inputs,
+    }
 
 
 def _create_json(path: Path, payload: dict[str, Any]) -> None:
@@ -202,15 +497,13 @@ def authorize_recovery(
     changed = {item.get("filename") for item in files}
     required = {
         expected_path,
+        "docs/experiments/seed643-post-search-recovery/README.md",
+        "docs/seed643-production-input-readiness-audit.md",
         "ml/alphazero_lite/seed643_post_search_recovery.py",
+        "ml/alphazero_lite/seed643_recovery_readiness.py",
         "ml/alphazero_lite/test_seed643_post_search_recovery.py",
-        "ml/alphazero_lite/seed643_mcts_attribution.py",
-        "ml/alphazero_lite/verify_seed643_mcts_attribution.py",
-        "ml/alphazero_lite/seed642_raw_policy_exact_quality.py",
-        "ml/alphazero_lite/seed643_authorization.py",
-        "ml/alphazero_lite/experiment_lifecycle.py",
     }
-    if not required.issubset(changed):
+    if changed != required:
         raise PermissionError("seed643_recovery_pr_scope_incomplete")
     return {
         "schema": "seed643-post-search-recovery-authorization-v1",
@@ -325,7 +618,8 @@ def reconstruct_authenticated_evidence(
         {
             "schema": "seed643-post-search-recovery-binding-v1",
             "recovery_id": RECOVERY_ID,
-            "recovery_output_id": "recovery-0001",
+            "recovery_output_id": registration["recovery_output_id"],
+            "prior_failed_recovery": registration["prior_recovery_failure"],
             "source_attempt_id": ATTEMPT_ID,
             "authorization_registration_sha256": registration[
                 "recovery_registration_sha256"
@@ -412,9 +706,6 @@ def _recover_with_limits(
     """Authenticate physical inputs and reconstruct results into a new directory."""
     if output_dir.exists() or output_dir.is_symlink():
         raise FileExistsError("seed643_recovery_output_create_only")
-    registration_raw = registration_path.read_bytes()
-    registration = json.loads(registration_raw)
-    validate_registration(registration)
     recovery_registration_path = (
         registration_path.parents[3]
         / "docs"
@@ -422,15 +713,6 @@ def _recover_with_limits(
         / RECOVERY_ID
         / "registration.json"
     )
-    recovery_registration = json.loads(recovery_registration_path.read_bytes())
-    if (
-        recovery_registration.get("experiment_id") != RECOVERY_ID
-        or recovery_registration.get("recovery_scope")
-        != "post_search_analysis_and_verification_only"
-        or recovery_registration.get("source_attempt_id") != ATTEMPT_ID
-        or recovery_registration.get("recovery_output_id") != "recovery-0001"
-    ):
-        raise PermissionError("seed643_recovery_scope_invalid")
     authorization = authorize_recovery(
         recovery_registration_path,
         _git(recovery_registration_path.parents[3], "rev-parse", "HEAD"),
@@ -438,140 +720,25 @@ def _recover_with_limits(
     )
     if shutil.disk_usage(physical_copy_root.parent).free < RECOVERY_MIN_FREE_DISK_BYTES:
         raise OSError("seed643_recovery_minimum_disk_preflight_failed")
-    recovery_inputs = recovery_registration.get("input_artifacts")
-    if not isinstance(recovery_inputs, dict) or not recovery_inputs:
-        raise PermissionError("seed643_recovery_input_inventory_missing")
-    physical_copy_root.mkdir(parents=True, exist_ok=False)
-    source_copies = _copy_registered_inputs(
-        registration, physical_copy_root / "registered-source-inputs"
+    authenticated = authenticate_registered_inputs(
+        registration_path, recovery_registration_path, physical_copy_root
     )
-    source_input_paths = set(registration["input_artifacts"])
-    missing_recovery_inputs = {
-        path: digest
-        for path, digest in recovery_inputs.items()
-        if path not in source_input_paths
-    }
-    for path, digest in recovery_inputs.items():
-        if (
-            path in source_input_paths
-            and registration["input_artifacts"][path] != digest
-        ):
-            raise PermissionError(f"seed643_recovery_registered_digest_conflict:{path}")
-    recovery_copies: dict[str, Path] = {}
-    if missing_recovery_inputs:
-        recovery_copies = _copy_registered_inputs(
-            {"input_artifacts": missing_recovery_inputs},
-            physical_copy_root / "recovery-source-inputs",
-        )
-    copied = source_copies | recovery_copies
-    copied_registration = _registration_on_copies(registration, copied, recovery_inputs)
-    copied_registration["input_artifacts"] |= recovery_inputs
-    copied_registration["require_physical_input_copies"] = True
-    if set(copied_registration["input_artifacts"]) != set(
-        copied_registration["physical_input_path_map"]
-    ):
-        raise ValueError("seed643_recovery_physical_input_mapping_incomplete")
-    model_archive_copy = _read_copy(
-        copied, "seed615-authenticated-model-artifacts--036e45d3.tar"
-    )
-    copied_registration["model_artifact_bundle"] = dict(
-        registration["model_artifact_bundle"]
-    )
-    copied_registration["model_artifact_bundle"]["archive_path"] = str(
-        model_archive_copy
-    )
-    source_registration_copy = _read_copy(
-        copied,
-        "docs/experiments/seed643-prospective-controlled-mcts-attribution/registration.json",
-    )
-    source_registration_raw = source_registration_copy.read_bytes()
-    if source_registration_raw != registration_raw:
-        raise ValueError("seed643_recovery_source_registration_copy_mismatch")
-    copied_registration["source_registration_sha256"] = hashlib.sha256(
-        source_registration_raw
-    ).hexdigest()
-    copied_registration["recovery_registration_sha256"] = hashlib.sha256(
-        recovery_registration_path.read_bytes()
-    ).hexdigest()
-    copied_registration["recovery_input_artifacts"] = recovery_inputs
-    search_archive_copy = _read_copy(copied, SEARCH_ARCHIVE)
-    seed642_archive_copy = _read_copy(copied, SEED642_ARCHIVE)
-    copied_registration["search_archive_sha256"] = hashlib.sha256(
-        search_archive_copy.read_bytes()
-    ).hexdigest()
-    copied_registration["seed642_archive_sha256"] = hashlib.sha256(
-        seed642_archive_copy.read_bytes()
-    ).hexdigest()
-    copied_authorization = authenticate_inputs(
-        copied_registration, source_commit=registration["base_commit"]
-    )
-    search_members = _read_archive_copy(
-        copied_registration,
-        copied,
-        "seed643_attempt_0002",
-        SEARCH_ARCHIVE,
-        SEARCH_SIDECAR,
-        "seed643-prospective-controlled-mcts-attribution",
-        ATTEMPT_ID,
-        {"search-records.jsonl", "network-expansions.jsonl", "simulation-traces.jsonl"},
-        expected_status="failed",
-    )
-    seed642_members = _read_archive_copy(
-        copied_registration,
-        copied,
-        "seed642_accepted_archive",
-        SEED642_ARCHIVE,
-        SEED642_SIDECAR,
-        "seed642-prospective-raw-policy-exact-quality-diagnostic",
-        "attempt-0001",
-        {"joined-results.jsonl"},
-    )
-    manifest_path = _read_copy(copied, "/attempt-0002/manifest.json")
-    failed_path = _read_copy(copied, "/attempt-0002/failed.json")
-    manifest = json.loads(manifest_path.read_bytes())
-    failed = json.loads(failed_path.read_bytes())
-    search_archive_copy = _read_copy(copied, SEARCH_ARCHIVE)
-    search_sidecar_copy = _read_copy(copied, SEARCH_SIDECAR)
-    archive_inventory = experiment_lifecycle.verify_archive(
-        search_archive_copy, search_sidecar_copy
-    )
-    sidecar = json.loads(search_sidecar_copy.read_bytes())
-    sidecar_files = {item["path"]: item for item in sidecar["files"]}
-    if (
-        manifest.get("attempt_id") != ATTEMPT_ID
-        or failed.get("status") != "failed"
-        or archive_inventory.get("experiment_id") != registration["experiment_id"]
-        or archive_inventory.get("attempt_id") != ATTEMPT_ID
-        or sidecar.get("manifest_sha256")
-        != hashlib.sha256(manifest_path.read_bytes()).hexdigest()
-        or sidecar_files.get("manifest.json", {}).get("sha256")
-        != hashlib.sha256(manifest_path.read_bytes()).hexdigest()
-        or sidecar_files.get("failed.json", {}).get("sha256")
-        != hashlib.sha256(failed_path.read_bytes()).hexdigest()
-        or sidecar.get("attempt_verification", {}).get("status") != "failed"
-        or sidecar.get("attempt_verification", {}).get("verified") is not True
-        or sidecar.get("attempt_verification", {}).get("input_artifacts_verified")
-        is not True
-    ):
-        raise ValueError("seed643_original_failed_attempt_binding_invalid")
-    accepted_members, accepted_receipts = copied_authorization
+    copied_registration = authenticated["registration"]
     copied_registration["physical_copy_root"] = str(physical_copy_root)
+    accepted_members = authenticated["accepted_members"]
     return reconstruct_authenticated_evidence(
         registration=copied_registration,
-        accepted_members=accepted_members,
-        search_members=search_members,
-        seed642_members=seed642_members,
+        accepted_members=authenticated["accepted_members"],
+        search_members=authenticated["search_members"],
+        seed642_members=authenticated["seed642_members"],
         model_members=accepted_members["seed615_model_artifacts"],
         physical_copy_root=physical_copy_root,
         output_dir=output_dir,
-        failed_terminal=failed,
-        failed_terminal_sha256=hashlib.sha256(failed_path.read_bytes()).hexdigest(),
-        accepted_receipts=accepted_receipts,
+        failed_terminal=authenticated["failed_terminal"],
+        failed_terminal_sha256=authenticated["failed_terminal_sha256"],
+        accepted_receipts=authenticated["accepted_receipts"],
         authorization=authorization,
-        authenticated_physical_inputs={
-            source: experiment_lifecycle.artifact_sha256(path)
-            for source, path in copied.items()
-        },
+        authenticated_physical_inputs=authenticated["authenticated_physical_inputs"],
     )
 
 
@@ -588,7 +755,7 @@ def prepare_freeze_spec(worktree: Path, recovery_pr_number: int) -> dict[str, An
         or recovery_registration.get("recovery_scope")
         != "post_search_analysis_and_verification_only"
         or recovery_registration.get("source_attempt_id") != ATTEMPT_ID
-        or recovery_registration.get("recovery_output_id") != "recovery-0001"
+        or recovery_registration.get("recovery_output_id") != RECOVERY_ATTEMPT_ID
         or budget.get("cpu_seconds") != RECOVERY_CPU_LIMIT_SECONDS
         or budget.get("memory_bytes") != RECOVERY_MEMORY_LIMIT_BYTES
         or budget.get("output_storage_bytes") != RECOVERY_STORAGE_LIMIT_BYTES
@@ -610,7 +777,7 @@ def prepare_freeze_spec(worktree: Path, recovery_pr_number: int) -> dict[str, An
         worktree / recovery_path, source_commit, recovery_pr_number
     )
     attempt_id = recovery_registration.get("recovery_output_id")
-    if attempt_id != "recovery-0001":
+    if attempt_id != RECOVERY_ATTEMPT_ID:
         raise PermissionError("seed643_recovery_attempt_scope_invalid")
     attempt_dir = worktree / ".experiment/runtime/attempts" / attempt_id
     runtime_versions = {
@@ -878,6 +1045,11 @@ def _run_synthetic_fixture_attempt(
                     recovery_registration_path.read_bytes()
                 ).hexdigest(),
                 "recovery_input_artifacts": recovery_inputs,
+                "recovery_output_id": recovery_registration["recovery_output_id"],
+                "prior_recovery_failure": {
+                    "attempt_id": "recovery-0001",
+                    "status": "synthetic fixture; production artifact not consumed",
+                },
                 "search_archive_sha256": hashlib.sha256(
                     search_archive_copy.read_bytes()
                 ).hexdigest(),
@@ -953,7 +1125,7 @@ def _run_recovery_attempt(attempt_dir: Path) -> dict[str, Any]:
     attempt_dir = attempt_dir.resolve(strict=True)
     manifest = json.loads((attempt_dir / "manifest.json").read_bytes())
     if (
-        manifest.get("attempt_id") != "recovery-0001"
+        manifest.get("attempt_id") != RECOVERY_ATTEMPT_ID
         or manifest.get("experiment_id") != RECOVERY_ID
         or manifest.get("status") != "frozen"
         or not (attempt_dir / "started.json").is_file()
@@ -1041,7 +1213,7 @@ def run_recovery_attempt(attempt_dir: Path) -> dict[str, Any]:
         return _run_recovery_attempt(attempt_dir)
     except BaseException as error:
         if (
-            attempt_dir.name == "recovery-0001"
+            attempt_dir.name == RECOVERY_ATTEMPT_ID
             and (attempt_dir / "manifest.json").is_file()
         ):
             manifest = json.loads((attempt_dir / "manifest.json").read_bytes())
