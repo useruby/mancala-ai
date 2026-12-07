@@ -1,0 +1,13 @@
+{
+  "archive_manifest_path": "/home/alex/mancala-ai-experiment-archives/seed643-post-search-recovery--recovery-0001.archive-manifest.json",
+  "archive_manifest_sha256": "ac535a4bcd5e25e465bea2c87cb793e74c6d398ccd6f00dd6cfd782a19b6fa5f",
+  "archive_path": "/home/alex/mancala-ai-experiment-archives/seed643-post-search-recovery--recovery-0001.tar.zst",
+  "archive_sha256": "8d5a560538dcd0afd2f04abba56068053d3a836deab9aad025209bbc5216ca18",
+  "attempt_id": "recovery-0001",
+  "attempt_manifest_sha256": "37aed8661cde85e3ab59f4483ba51373142e7dc3878d0b40c24c1b1ee759affe",
+  "experiment_id": "seed643-post-search-recovery",
+  "required_artifact_inventory_sha256": "62a0bcb44077181bbfe33bf437e82da6f3296d3413156632ea6c322be817f719",
+  "schema": "mancala-experiment-archive-reference-v1",
+  "source_commit": "2b6574a77c45a3319973a0dc6e9dbf48d51f457e",
+  "verified": true
+}

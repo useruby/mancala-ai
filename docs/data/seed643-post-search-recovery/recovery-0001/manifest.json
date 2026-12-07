@@ -1,0 +1,105 @@
+{
+  "acceptance_criteria": [
+    "Authenticate the immutable attempt-0002 archive, sidecar, manifest, failed terminal, and complete physical member inventory; preserve all originals unchanged.",
+    "Reconstruct all 1,536 state-arm searches and 196,608 simulation traces exclusively from recorded evidence, including model-forward replay, source routing, PUCT selections, terminal outcomes, and backups.",
+    "Load Seed 642 joined-results.jsonl from its accepted archive and independently reproduce the originally registered metrics, bootstrap intervals, and threshold evaluations.",
+    "Publish limitations for every acceptance criterion that cannot be reconstructed; preserve attempt-0002's failed classification and distinguish lifecycle resource measurements from unavailable domain receipt measurements."
+  ],
+  "attempt_id": "recovery-0001",
+  "authorization_reference": null,
+  "base_commit": "11bf8d22db9f41956f695b08bb3befb1539f5c44",
+  "checkpoint_identity": null,
+  "command": [
+    "/usr/bin/python",
+    "-m",
+    "ml.alphazero_lite.seed643_post_search_recovery",
+    "run-recovery",
+    "--attempt-dir",
+    "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/.experiment/runtime/attempts/recovery-0001"
+  ],
+  "configuration": {
+    "mode": "read_only_post_search_replay_no_new_search_or_oracle",
+    "physical_copy_root": "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/.experiment/runtime/attempts/recovery-0001/physical-copy",
+    "recovery_id": "seed643-post-search-recovery",
+    "recovery_output_dir": "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/.experiment/runtime/attempts/recovery-0001/recovery-output",
+    "registration_pr_authorization": {
+      "merge_commit": "2b6574a77c45a3319973a0dc6e9dbf48d51f457e",
+      "merged_at": "2026-12-07T15:34:28Z",
+      "merged_by": "useruby",
+      "pull_number": 656,
+      "registration_sha256": "dc02417d50e8662a97c04c64785eee5096865e2b8d14768e0a3539bc8a2d2f3f",
+      "schema": "seed643-post-search-recovery-authorization-v1",
+      "url": "https://github.com/useruby/mancala-ai/pull/656"
+    },
+    "source_attempt_id": "attempt-0002",
+    "source_registration_path": "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/docs/experiments/seed643-prospective-controlled-mcts-attribution/registration.json"
+  },
+  "device": {
+    "type": "cpu",
+    "visible_devices": ""
+  },
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "HOME": "/home/alex",
+    "LANG": "en_US.UTF-8",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PATH": "/home/alex/.local/share/mise/installs/gh/2.93.0/gh_2.93.0_linux_amd64/bin:/home/alex/.local/share/mise/installs/github-astral-sh-ruff/0.15.13:/home/alex/.local/share/mise/installs/npm/latest/package/bin:/home/alex/.local/share/mise/installs/node/latest/bin:/home/alex/.local/share/mise/installs/opencode/latest:/home/alex/.local/bin:/usr/local/bin:/usr/bin"
+  },
+  "execution_source_identity": "ebed1cdeae3793e574e0ae3b644cdedd191d2206",
+  "experiment_id": "seed643-post-search-recovery",
+  "experiment_type": "retrospective_diagnostic",
+  "frozen_at": "2026-12-07T15:37:33.615357+00:00",
+  "hypothesis": "Authenticated complete attempt-0002 evidence permits independent reconstruction of all registered searches, traces, and scientific metrics without new search or oracle workload.",
+  "input_artifacts": {
+    "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0002/failed.json": "0b39cd501aa7eaf451839d75a6d9558950493618a4991d719193edad268fb30c",
+    "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0002/manifest.json": "e548eca16b3cccccf67a311760e83d8ac144890bde8f126c90a5608897cd61b7",
+    "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/docs/experiments/seed643-prospective-controlled-mcts-attribution/registration.json": "bf32e01e97c46a4992237f7ac5cad94d2e6b5335a2aa293f2e231dedc24c0ba5",
+    "/home/alex/mancala-ai-experiment-archives/seed615-authenticated-model-artifacts--036e45d3.tar": "8808f395edb33c2e9877d8d53bc25e11b38d58aef5dc0fd6339f7e55c9067044",
+    "/home/alex/mancala-ai-experiment-archives/seed642-prospective-raw-policy-exact-quality-diagnostic--attempt-0001.archive-manifest.json": "ad606670e9e6d328cfbb2ef43af48f5bf0c9821f52f5d34396debbc777c33d53",
+    "/home/alex/mancala-ai-experiment-archives/seed642-prospective-raw-policy-exact-quality-diagnostic--attempt-0001.tar.zst": "73ce7f1aa0dcc80f441a1d82bd1f49ed02a377771c7655f732590dece0dd6c0b",
+    "/home/alex/mancala-ai-experiment-archives/seed643-prospective-controlled-mcts-attribution--attempt-0002.archive-manifest.json": "e6bc60ae64eac513f80c558b7eecc6b9911289e60e864533879208e93659deee",
+    "/home/alex/mancala-ai-experiment-archives/seed643-prospective-controlled-mcts-attribution--attempt-0002.tar.zst": "30b41a0a1bfaa7b2379585f902683478534ea141b135f666f68c4082bc03c041"
+  },
+  "objective": "Authenticate preserved Seed 643 attempt-0002 artifacts, independently replay its recorded network expansions and PUCT traces, and reconstruct the originally registered metrics and criteria.",
+  "output_paths": [
+    "recovery-output/recovery-binding.json",
+    "recovery-output/authentication.json",
+    "recovery-output/verification.json",
+    "recovery-output/limitation.json"
+  ],
+  "publication_outputs": [
+    "recovery-output/recovery-binding.json",
+    "recovery-output/authentication.json",
+    "recovery-output/verification.json",
+    "recovery-output/limitation.json"
+  ],
+  "random_seeds": [
+    64320261201,
+    64320261202
+  ],
+  "registration_path": "docs/experiments/seed643-post-search-recovery/registration.json",
+  "registration_sha256": "dc02417d50e8662a97c04c64785eee5096865e2b8d14768e0a3539bc8a2d2f3f",
+  "resource_budget": {
+    "additional_limits": {
+      "address_space_bytes": 8589934592,
+      "cpu_seconds": 14400,
+      "output_storage_bytes": 12884901888
+    },
+    "expected_runtime_seconds": 7200,
+    "minimum_free_disk_bytes": 21474836480,
+    "wall_time_limit_seconds": 14400
+  },
+  "runtime_versions": {
+    "numpy": "2.5.3",
+    "platform": "Linux-7.2.6-arch2-1-x86_64-with-glibc2.44",
+    "python": "3.14.7 (main, Aug 10 2026, 07:46:56) [GCC 16.1.1 20260728]",
+    "recovery_implementation": "seed643-post-search-recovery-v1"
+  },
+  "schema": "mancala-experiment-attempt-v1",
+  "source_commit": "2b6574a77c45a3319973a0dc6e9dbf48d51f457e",
+  "status": "frozen",
+  "worker_count": 1,
+  "worktree_path": "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery"
+}
