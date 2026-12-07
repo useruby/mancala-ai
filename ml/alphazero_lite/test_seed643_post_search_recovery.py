@@ -45,6 +45,53 @@ def _git(root: Path, *args: str) -> str:
     ).stdout.strip()
 
 
+def test_historical_encoder_dependency_uses_registered_git_blob(
+    tmp_path: Path,
+) -> None:
+    repository_root = Path(__file__).resolve().parents[2]
+    source_registration = json.loads(
+        (
+            repository_root
+            / "docs/experiments/seed643-prospective-controlled-mcts-attribution/registration.json"
+        ).read_bytes()
+    )
+    dependency = {
+        "git_commit": recovery.HISTORICAL_ENCODER_COMMIT,
+        "path": recovery.HISTORICAL_ENCODER_PATH,
+        "sha256": recovery.HISTORICAL_ENCODER_SHA256,
+    }
+    rebound = recovery._bind_historical_source_dependencies(
+        {
+            "base_commit": source_registration["base_commit"],
+            "input_artifacts": {},
+            "physical_input_path_map": {},
+        },
+        {"historical_source_dependencies": {"seed639_input_encoder": dependency}},
+        tmp_path,
+        repository_root,
+    )
+    physical = Path(
+        rebound["physical_input_path_map"][str(repository_root / dependency["path"])]
+    )
+    assert physical.is_relative_to(tmp_path)
+    assert hashlib.sha256(physical.read_bytes()).hexdigest() == dependency["sha256"]
+    assert (
+        rebound["input_artifacts"][str(repository_root / dependency["path"])]
+        == dependency["sha256"]
+    )
+
+    incorrect = dict(dependency, sha256="0" * 64)
+    with pytest.raises(
+        PermissionError, match="historical_encoder_registration_invalid"
+    ):
+        recovery._bind_historical_source_dependencies(
+            rebound,
+            {"historical_source_dependencies": {"seed639_input_encoder": incorrect}},
+            tmp_path / "different-copy",
+            repository_root,
+        )
+
+
 def _archive_fixture(
     directory: Path,
     *,
@@ -305,6 +352,8 @@ def test_recovery_freeze_uses_common_attempt_and_publication_paths(
         "ml/alphazero_lite/seed642_raw_policy_exact_quality.py",
         "ml/alphazero_lite/seed643_authorization.py",
         "ml/alphazero_lite/experiment_lifecycle.py",
+        "ml/alphazero_lite/seed643_recovery_readiness.py",
+        "docs/seed643-production-input-readiness-audit.md",
     ]
     for relative in required_pr_files[1:]:
         file_path = repo / relative
@@ -343,7 +392,7 @@ def test_recovery_freeze_uses_common_attempt_and_publication_paths(
         registration_metadata={
             "recovery_scope": "post_search_analysis_and_verification_only",
             "source_attempt_id": "attempt-0002",
-            "recovery_output_id": "recovery-0001",
+            "recovery_output_id": "recovery-0002",
             "resource_budgets": budget,
         },
     )
@@ -389,9 +438,9 @@ def test_recovery_freeze_uses_common_attempt_and_publication_paths(
         ),
     )
     spec = recovery.prepare_freeze_spec(worktree, 7002)
-    assert spec["attempt_id"] == "recovery-0001"
+    assert spec["attempt_id"] == "recovery-0002"
     assert spec["command"][3] == "run-recovery"
-    assert spec["command"][-1].endswith(".experiment/runtime/attempts/recovery-0001")
+    assert spec["command"][-1].endswith(".experiment/runtime/attempts/recovery-0002")
     assert spec["outputs"] == [
         "recovery-output/recovery-binding.json",
         "recovery-output/authentication.json",
@@ -405,7 +454,7 @@ def test_recovery_freeze_uses_common_attempt_and_publication_paths(
     spec_path.write_text(json.dumps(spec, indent=2, sort_keys=True) + "\n")
     frozen = recovery.freeze_recovery_attempt(worktree, spec_path, 7002)
     manifest = json.loads((Path(frozen["attempt_dir"]) / "manifest.json").read_bytes())
-    assert manifest["attempt_id"] == "recovery-0001"
+    assert manifest["attempt_id"] == "recovery-0002"
     assert manifest["command"] == spec["command"]
     assert manifest["output_paths"] == spec["outputs"]
     assert manifest["publication_outputs"] == spec["publication_outputs"]
@@ -1051,6 +1100,8 @@ def test_recovery_reconstructs_real_science_from_copied_archive_only_inputs(
         "ml/alphazero_lite/seed642_raw_policy_exact_quality.py",
         "ml/alphazero_lite/seed643_authorization.py",
         "ml/alphazero_lite/experiment_lifecycle.py",
+        "ml/alphazero_lite/seed643_recovery_readiness.py",
+        "docs/seed643-production-input-readiness-audit.md",
     ]
     shutil.copytree(
         Path(__file__).resolve().parent,
@@ -1132,7 +1183,7 @@ def test_recovery_reconstructs_real_science_from_copied_archive_only_inputs(
         registration_metadata={
             "recovery_scope": "post_search_analysis_and_verification_only",
             "source_attempt_id": "attempt-0002",
-            "recovery_output_id": "recovery-0001",
+            "recovery_output_id": "recovery-0002",
             "resource_budgets": budget,
             "synthetic_fixture": synthetic_contract,
         },
@@ -1243,10 +1294,10 @@ def test_recovery_reconstructs_real_science_from_copied_archive_only_inputs(
         verifier.verify_search_population_identity(changed_root, joined)
     archive_root = tmp_path / "recovery-archives"
     archive_reference = experiment_lifecycle.archive_attempt(attempt_dir, archive_root)
-    publication_dir = worktree / "docs/data/seed643-post-search-recovery/recovery-0001"
+    publication_dir = worktree / "docs/data/seed643-post-search-recovery/recovery-0002"
     publication = experiment_lifecycle.prepare_publication(attempt_dir, publication_dir)
     assert archive_reference["verified"] is True
-    assert publication["attempt_id"] == "recovery-0001"
+    assert publication["attempt_id"] == "recovery-0002"
     assert (publication_dir / "verification.json").is_file()
     assert (publication_dir / "limitation.json").is_file()
     assert (publication_dir / "archive-reference.json").is_file()
