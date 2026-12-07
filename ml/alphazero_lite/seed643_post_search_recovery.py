@@ -497,17 +497,13 @@ def authorize_recovery(
     changed = {item.get("filename") for item in files}
     required = {
         expected_path,
-        "ml/alphazero_lite/seed643_post_search_recovery.py",
-        "ml/alphazero_lite/test_seed643_post_search_recovery.py",
-        "ml/alphazero_lite/seed643_mcts_attribution.py",
-        "ml/alphazero_lite/verify_seed643_mcts_attribution.py",
-        "ml/alphazero_lite/seed642_raw_policy_exact_quality.py",
-        "ml/alphazero_lite/seed643_authorization.py",
-        "ml/alphazero_lite/experiment_lifecycle.py",
-        "ml/alphazero_lite/seed643_recovery_readiness.py",
+        "docs/experiments/seed643-post-search-recovery/README.md",
         "docs/seed643-production-input-readiness-audit.md",
+        "ml/alphazero_lite/seed643_post_search_recovery.py",
+        "ml/alphazero_lite/seed643_recovery_readiness.py",
+        "ml/alphazero_lite/test_seed643_post_search_recovery.py",
     }
-    if not required.issubset(changed):
+    if changed != required:
         raise PermissionError("seed643_recovery_pr_scope_incomplete")
     return {
         "schema": "seed643-post-search-recovery-authorization-v1",

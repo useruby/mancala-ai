@@ -345,15 +345,11 @@ def test_recovery_freeze_uses_common_attempt_and_publication_paths(
     )
     required_pr_files = [
         "docs/experiments/seed643-post-search-recovery/registration.json",
-        "ml/alphazero_lite/seed643_post_search_recovery.py",
-        "ml/alphazero_lite/test_seed643_post_search_recovery.py",
-        "ml/alphazero_lite/seed643_mcts_attribution.py",
-        "ml/alphazero_lite/verify_seed643_mcts_attribution.py",
-        "ml/alphazero_lite/seed642_raw_policy_exact_quality.py",
-        "ml/alphazero_lite/seed643_authorization.py",
-        "ml/alphazero_lite/experiment_lifecycle.py",
-        "ml/alphazero_lite/seed643_recovery_readiness.py",
+        "docs/experiments/seed643-post-search-recovery/README.md",
         "docs/seed643-production-input-readiness-audit.md",
+        "ml/alphazero_lite/seed643_post_search_recovery.py",
+        "ml/alphazero_lite/seed643_recovery_readiness.py",
+        "ml/alphazero_lite/test_seed643_post_search_recovery.py",
     ]
     for relative in required_pr_files[1:]:
         file_path = repo / relative
@@ -1093,15 +1089,11 @@ def test_recovery_reconstructs_real_science_from_copied_archive_only_inputs(
     source_path.write_text(json.dumps(registration, sort_keys=True) + "\n")
     required_pr_files = [
         "docs/experiments/seed643-post-search-recovery/registration.json",
-        "ml/alphazero_lite/seed643_post_search_recovery.py",
-        "ml/alphazero_lite/test_seed643_post_search_recovery.py",
-        "ml/alphazero_lite/seed643_mcts_attribution.py",
-        "ml/alphazero_lite/verify_seed643_mcts_attribution.py",
-        "ml/alphazero_lite/seed642_raw_policy_exact_quality.py",
-        "ml/alphazero_lite/seed643_authorization.py",
-        "ml/alphazero_lite/experiment_lifecycle.py",
-        "ml/alphazero_lite/seed643_recovery_readiness.py",
+        "docs/experiments/seed643-post-search-recovery/README.md",
         "docs/seed643-production-input-readiness-audit.md",
+        "ml/alphazero_lite/seed643_post_search_recovery.py",
+        "ml/alphazero_lite/seed643_recovery_readiness.py",
+        "ml/alphazero_lite/test_seed643_post_search_recovery.py",
     ]
     shutil.copytree(
         Path(__file__).resolve().parent,
