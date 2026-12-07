@@ -89,6 +89,37 @@ def artifact_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def copy_registered_inputs(
+    registration: dict[str, Any], destination_root: Path
+) -> dict[str, Path]:
+    """Physically copy and authenticate every registered file or directory input.
+
+    The destination must be new. Source symlinks and special files are rejected
+    by the same artifact inventory rules used by lifecycle input authentication.
+    """
+    inputs = registration.get("input_artifacts")
+    if not isinstance(inputs, dict) or not inputs:
+        raise ValueError("registered_input_inventory_missing")
+    destination_root.mkdir(parents=True, exist_ok=False)
+    copied: dict[str, Path] = {}
+    for index, (raw_path, expected_digest) in enumerate(inputs.items()):
+        source = Path(raw_path)
+        if source.is_symlink() or not source.exists():
+            raise ValueError(f"registered_input_missing_or_symlink:{raw_path}")
+        destination = destination_root / f"input-{index:04d}-{source.name}"
+        if source.is_dir():
+            shutil.copytree(source, destination, symlinks=True)
+        elif source.is_file():
+            shutil.copy2(source, destination)
+        else:
+            raise ValueError(f"registered_input_not_regular:{raw_path}")
+        observed = artifact_sha256(destination)
+        if observed != expected_digest:
+            raise ValueError(f"registered_input_copy_hash_mismatch:{raw_path}")
+        copied[raw_path] = destination
+    return copied
+
+
 def registered_input_path(registration: dict[str, Any], raw_path: str) -> Path:
     """Resolve one registered input, requiring an alias when copy-only mode is set."""
     source = Path(raw_path).absolute()
@@ -99,7 +130,10 @@ def registered_input_path(registration: dict[str, Any], raw_path: str) -> Path:
         raise ValueError("physical_input_path_map_required")
     exact = aliases.get(str(source))
     if exact is not None:
-        return Path(exact)
+        resolved = Path(exact)
+        if not resolved.exists() or resolved.is_symlink():
+            raise ValueError(f"physical_input_copy_target_missing:{raw_path}")
+        return resolved
     candidates = [
         (Path(raw).absolute(), Path(physical))
         for raw, physical in aliases.items()

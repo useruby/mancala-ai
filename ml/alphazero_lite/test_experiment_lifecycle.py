@@ -15,6 +15,7 @@ from unittest.mock import patch
 from jsonschema import Draft202012Validator
 
 from ml.alphazero_lite import experiment_lifecycle as lifecycle
+from ml.alphazero_lite import experiment_readiness
 
 REPO = Path(__file__).parents[2]
 
@@ -170,6 +171,79 @@ class ExperimentLifecycleTests(unittest.TestCase):
             "merge", "--no-ff", "experiment/demo-001", "-m", f"merge {attempt_id}"
         )
         return attempt_dir
+
+    def test_physical_copy_and_path_resolution_fail_closed(self) -> None:
+        registration = lifecycle.load_worktree_registration(self.worktree)[0]
+        with tempfile.TemporaryDirectory(dir=self.root) as directory:
+            copied = lifecycle.copy_registered_inputs(
+                registration, Path(directory) / "copies"
+            )
+            rebound = dict(registration)
+            rebound["require_physical_input_copies"] = True
+            rebound["physical_input_path_map"] = {
+                source: str(destination) for source, destination in copied.items()
+            }
+            for source in registration["input_artifacts"]:
+                self.assertEqual(
+                    lifecycle.registered_input_path(rebound, source), copied[source]
+                )
+            rebound["physical_input_path_map"].pop(str(self.input_path))
+            with self.assertRaisesRegex(
+                ValueError, "physical_input_copy_mapping_missing"
+            ):
+                lifecycle.registered_input_path(rebound, str(self.input_path))
+
+        corrupt_registration = {"input_artifacts": {str(self.input_path): "0" * 64}}
+        with tempfile.TemporaryDirectory(dir=self.root) as directory:
+            with self.assertRaisesRegex(
+                ValueError, "registered_input_copy_hash_mismatch"
+            ):
+                lifecycle.copy_registered_inputs(
+                    corrupt_registration, Path(directory) / "copies"
+                )
+
+    def test_repeatable_readiness_does_not_consume_attempt_or_mutate_records(
+        self,
+    ) -> None:
+        registration = lifecycle.load_worktree_registration(self.worktree)[0]
+        before = experiment_readiness._attempt_record_inventory(self.worktree)
+
+        def authenticate(scratch: Path) -> dict:
+            copied = lifecycle.copy_registered_inputs(
+                registration, scratch / "physical-inputs"
+            )
+            return {"authenticated_inputs": len(copied)}
+
+        reports = []
+        for index in range(2):
+            reports.append(
+                experiment_readiness.check_readiness(
+                    self.worktree,
+                    self.root / f"scratch-{index}",
+                    self.root / f"readiness-{index}.json",
+                    authenticate,
+                )
+            )
+        self.assertEqual(
+            [report["scientific_attempts_created"] for report in reports], [0, 0]
+        )
+        self.assertEqual(
+            before, experiment_readiness._attempt_record_inventory(self.worktree)
+        )
+        self.assertEqual(before, {})
+        self.assertFalse((self.root / "scratch-0").exists())
+        self.assertFalse((self.root / "scratch-1").exists())
+
+    def test_readiness_rejects_reused_scratch_path(self) -> None:
+        scratch = self.root / "already-used"
+        scratch.mkdir()
+        with self.assertRaisesRegex(FileExistsError, "readiness_scratch_must_be_new"):
+            experiment_readiness.check_readiness(
+                self.worktree,
+                scratch,
+                self.root / "readiness.json",
+                lambda _scratch: {},
+            )
 
     def test_success_archive_publication_and_safe_cleanup(self) -> None:
         with self.assertRaisesRegex(ValueError, "registered_linked_worktree"):

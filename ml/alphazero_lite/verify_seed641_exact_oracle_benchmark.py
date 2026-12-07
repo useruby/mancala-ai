@@ -17,7 +17,10 @@ from pathlib import Path
 from typing import Any
 
 from ml.alphazero_lite.kalah_rules import KalahGame
-from ml.alphazero_lite.experiment_lifecycle import artifact_sha256
+from ml.alphazero_lite.experiment_lifecycle import (
+    artifact_sha256,
+    copy_registered_inputs,
+)
 from ml.alphazero_lite.seed641_authorization import validate_attempt
 
 ACTION_COUNT = 2003
@@ -121,22 +124,7 @@ def _build_physical_copy(
 
 
 def _copy_inputs(registration: dict[str, Any], copy_root: Path) -> dict[str, Path]:
-    copy_root.mkdir(parents=True, exist_ok=False)
-    physical: dict[str, Path] = {}
-    for index, (raw_path, expected) in enumerate(
-        registration["input_artifacts"].items()
-    ):
-        source = Path(raw_path)
-        destination = copy_root / f"input-{index:02d}-{source.name}"
-        if source.is_dir():
-            shutil.copytree(source, destination, symlinks=False)
-        else:
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, destination)
-        if destination.is_symlink() or _artifact_hash(destination) != expected:
-            raise ValueError(f"seed641_physical_input_copy_hash_mismatch:{source}")
-        physical[raw_path] = destination
-    return physical
+    return copy_registered_inputs(registration, copy_root)
 
 
 def _find(physical: dict[str, Path], suffix: str) -> Path:
