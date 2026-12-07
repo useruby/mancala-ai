@@ -769,6 +769,58 @@ def verify_search_evidence_files(
     }
 
 
+def verify_search_population_identity(
+    search_records: list[dict[str, Any]], joined_population: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Verify registered state/arm order and every root's population identity."""
+    if len(search_records) != EXPECTED_STATES * len(ARMS):
+        raise ValueError("seed643_verifier_search_row_count_mismatch")
+    expected_order = [
+        (row["canonical_identity"], arm)
+        for row in joined_population
+        for arm in ("A", "B", "C")
+    ]
+    if [
+        (row.get("state_id"), row.get("arm")) for row in search_records
+    ] != expected_order:
+        raise ValueError("seed643_verifier_search_population_order_mismatch")
+    population_by_id = {row["canonical_identity"]: row for row in joined_population}
+    for row in search_records:
+        source = population_by_id.get(row["state_id"])
+        if source is None or any(
+            row.get(search_field) != source.get(source_field)
+            for search_field, source_field in (
+                ("population_index", "population_index"),
+                ("canonical_identity", "canonical_identity"),
+                ("production_float32_identity", "production_float32_identity"),
+                ("stone_bin", "active_pit_stones"),
+                ("opening_identity", "opening_identity"),
+                ("opening_index", "opening_index"),
+                ("game_id", "game_id"),
+                ("continuation_ply", "continuation_ply"),
+                ("legal_actions", "legal_actions"),
+                ("root_state", "state"),
+            )
+        ):
+            raise ValueError("seed643_verifier_search_root_identity_mismatch")
+        if any(
+            row.get(flag) is not False
+            for flag in (
+                "exact_root_solving",
+                "exact_leaf_solving",
+                "root_noise",
+                "subtree_reuse",
+                "evaluation_cache_reuse",
+            )
+        ):
+            raise ValueError("seed643_verifier_disabled_feature_enabled")
+    return {
+        "search_records": len(search_records),
+        "population_order_verified": True,
+        "search_root_identity_verified": True,
+    }
+
+
 def _metrics_from_labels(
     records: list[dict[str, Any]],
     labels: dict[str, dict[str, Any]],
@@ -1439,6 +1491,7 @@ def _read_archive_copy(
     exp_id: str,
     attempt_id: str,
     retain: set[str],
+    expected_status: str = "completed",
 ) -> dict[str, bytes]:
     archive = _physical_path(copied, archive_suffix)
     sidecar = _physical_path(copied, sidecar_suffix)
@@ -1460,6 +1513,7 @@ def _read_archive_copy(
         expected_experiment_id=exp_id,
         expected_attempt_id=attempt_id,
         retained_members=retain,
+        expected_status=expected_status,
     )
 
 
@@ -2177,46 +2231,7 @@ def verify_attempt_physical(
     expansions_path = attempt_copy / "network-expansions.jsonl"
     simulation_path = attempt_copy / "simulation-traces.jsonl"
     search_records = _read_jsonl(search_path)
-    # Reconstruct the identity-bearing search roots independently.
-    population_by_id = {row["canonical_identity"]: row for row in joined}
-    if len(search_records) != 1536:
-        raise ValueError("seed643_verifier_search_row_count_mismatch")
-    expected_order = [
-        (row["canonical_identity"], arm) for row in joined for arm in ("A", "B", "C")
-    ]
-    if [
-        (row.get("state_id"), row.get("arm")) for row in search_records
-    ] != expected_order:
-        raise ValueError("seed643_verifier_search_population_order_mismatch")
-    for row in search_records:
-        source = population_by_id.get(row["state_id"])
-        if source is None or any(
-            row.get(search_field) != source.get(source_field)
-            for search_field, source_field in (
-                ("population_index", "population_index"),
-                ("canonical_identity", "canonical_identity"),
-                ("production_float32_identity", "production_float32_identity"),
-                ("stone_bin", "active_pit_stones"),
-                ("opening_identity", "opening_identity"),
-                ("opening_index", "opening_index"),
-                ("game_id", "game_id"),
-                ("continuation_ply", "continuation_ply"),
-                ("legal_actions", "legal_actions"),
-                ("root_state", "state"),
-            )
-        ):
-            raise ValueError("seed643_verifier_search_root_identity_mismatch")
-        if any(
-            row.get(flag) is not False
-            for flag in (
-                "exact_root_solving",
-                "exact_leaf_solving",
-                "root_noise",
-                "subtree_reuse",
-                "evaluation_cache_reuse",
-            )
-        ):
-            raise ValueError("seed643_verifier_disabled_feature_enabled")
+    verify_search_population_identity(search_records, joined)
     model_dirs = {}
     model_archive = _physical_path(
         copied,
