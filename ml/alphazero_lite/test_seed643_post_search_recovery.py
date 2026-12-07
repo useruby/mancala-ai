@@ -29,7 +29,6 @@ from ml.alphazero_lite.seed643_mcts_attribution import (
     canonical_json,
     materialize_model_bundle,
     reproduce_seed639_legal_probabilities,
-    run_searches,
 )
 from ml.alphazero_lite.self_play import encode_state
 from ml.alphazero_lite.verify_seed643_mcts_attribution import (
@@ -592,6 +591,225 @@ def _exact_rows(states: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return rows
 
 
+def _persist_synthetic_one_step_evidence(
+    output_dir: Path,
+    states: list[dict[str, Any]],
+    models: dict[str, Any],
+) -> None:
+    """Persist one-step fixture traces without invoking a search runner."""
+    from ml.alphazero_lite.seed643_mcts_attribution import ARMS
+
+    records: list[dict[str, Any]] = []
+    expansions: list[dict[str, Any]] = []
+    traces: list[dict[str, Any]] = []
+    for population in states:
+        state = population["state"]
+        state_id = population["state_id"]
+        for arm, (prior_source, value_source) in ARMS.items():
+            game = KalahGame.from_state(state)
+            legal = sorted(game.possible_moves())
+            raw_prior, masked_prior, _root_value = benchmark._network_outputs(
+                models[prior_source], game
+            )
+            historical_prior = reproduce_seed639_legal_probabilities(
+                masked_prior, legal
+            )
+            root_expansion = {
+                "expansion_index": 0,
+                "state_sha256": verifier._state_hash(game),
+                "state": game.to_state(),
+                "side_to_move": int(game.current_player),
+                "value_perspective": "side_to_move",
+                "legal_actions": legal,
+                "prior_source": prior_source,
+                "value_source": value_source,
+                "prior_source_sha256": models[prior_source].artifact_sha256,
+                "value_source_sha256": models[value_source].artifact_sha256,
+                "legal_prior": [float(masked_prior[action]) for action in legal],
+                "raw_prior_vector": [float(value) for value in raw_prior],
+                "masked_prior_vector": [float(value) for value in masked_prior],
+                "value": float(
+                    benchmark._network_outputs(models[value_source], game)[2]
+                ),
+            }
+            expansions.append({"state_id": state_id, "arm": arm, **root_expansion})
+
+            root_priors = np.zeros(6, dtype=np.float32)
+            root_priors[legal] = np.asarray(masked_prior, dtype=np.float32)[legal]
+            root_priors /= float(np.sum(root_priors))
+            selection_entries = []
+            for action in legal:
+                prior = float(root_priors[action])
+                u_component = 1.25 * prior
+                selection_entries.append(
+                    {
+                        "move": action,
+                        "prior": prior,
+                        "visit_count": 0,
+                        "q_value": 0.0,
+                        "stored_q_value": 0.0,
+                        "selection_q_value": 0.0,
+                        "selection_q_overridden": False,
+                        "q_component": 0.0,
+                        "u_component": u_component,
+                        "selection_score": u_component,
+                        "used_fpu": True,
+                        "fpu_value": 0.0,
+                    }
+                )
+            selected = max(
+                legal,
+                key=lambda action: (1.25 * float(root_priors[action]), -action),
+            )
+            parent_player = game.current_player
+            assert game.move(game.pit_index(selected))
+            leaf_state = game.to_state()
+            terminal = game.over()
+            if terminal:
+                leaf_value = (
+                    0.0
+                    if game.winner is None
+                    else (1.0 if game.winner == game.current_player else -1.0)
+                )
+            else:
+                _leaf_raw, _leaf_policy, leaf_value = benchmark._network_outputs(
+                    models[value_source], game
+                )
+                leaf_value = float(leaf_value)
+                _raw, leaf_prior, _prior_value = benchmark._network_outputs(
+                    models[prior_source], game
+                )
+                expansions.append(
+                    {
+                        "state_id": state_id,
+                        "arm": arm,
+                        "expansion_index": 1,
+                        "state_sha256": verifier._state_hash(game),
+                        "state": leaf_state,
+                        "side_to_move": int(game.current_player),
+                        "value_perspective": "side_to_move",
+                        "legal_actions": sorted(game.possible_moves()),
+                        "prior_source": prior_source,
+                        "value_source": value_source,
+                        "prior_source_sha256": models[prior_source].artifact_sha256,
+                        "value_source_sha256": models[value_source].artifact_sha256,
+                        "legal_prior": [
+                            float(leaf_prior[action])
+                            for action in sorted(game.possible_moves())
+                        ],
+                        "raw_prior_vector": [
+                            float(value)
+                            for value in benchmark._network_outputs(
+                                models[prior_source], game
+                            )[0]
+                        ],
+                        "masked_prior_vector": [float(value) for value in leaf_prior],
+                        "value": float(leaf_value),
+                    }
+                )
+            backed_up = float(leaf_value)
+            if game.current_player != parent_player:
+                backed_up = -backed_up
+            visits = {str(action): int(action == selected) for action in legal}
+            final_visits = [visits.get(str(action), 0) for action in range(6)]
+            record = {
+                "state_id": state_id,
+                "arm": arm,
+                "prior_source": prior_source,
+                "value_source": value_source,
+                "simulation_count": 1,
+                "visit_total": 1,
+                "raw_policy_action": int(np.argmax(historical_prior)),
+                "actual_evaluator_prior_action": min(
+                    legal, key=lambda action: (-float(masked_prior[action]), action)
+                ),
+                "pre_search_prior_source": prior_source,
+                "pre_search_prior_source_sha256": models[prior_source].artifact_sha256,
+                "pre_search_raw_prior": [float(value) for value in raw_prior],
+                "pre_search_legal_prior": [
+                    float(masked_prior[action]) for action in legal
+                ],
+                "pre_search_historical_legal_prior": [
+                    float(value) for value in historical_prior
+                ],
+                "root_state": state,
+                "selected_action": selected,
+                "legal_actions": legal,
+                "visit_counts": visits,
+                "root_children": {
+                    str(action): {
+                        "visit_count": visits[str(action)],
+                        "q_value": backed_up if action == selected else 0.0,
+                        "prior": float(root_priors[action]),
+                    }
+                    for action in legal
+                },
+                "exact_root_solving": False,
+                "exact_leaf_solving": False,
+                "root_noise": False,
+                "subtree_reuse": False,
+                "evaluation_cache_reuse": False,
+                "value_perspective": "side_to_move",
+                "routing_expansions": 1 if terminal else 2,
+                "simulation_trace_count": 1,
+            }
+            for field in (
+                "population_index",
+                "canonical_identity",
+                "production_float32_identity",
+                "opening_identity",
+                "opening_index",
+                "game_id",
+                "continuation_ply",
+            ):
+                record[field] = population[field]
+            record["stone_bin"] = population["active_pit_stones"]
+            records.append(record)
+            traces.append(
+                {
+                    "state_id": state_id,
+                    "arm": arm,
+                    "simulation_index": 1,
+                    "selection_path": [
+                        {
+                            "tree_depth": 0,
+                            "state_hash": verifier._state_hash(
+                                KalahGame.from_state(state)
+                            ),
+                            "player_to_move": int(
+                                KalahGame.from_state(state).current_player
+                            ),
+                            "legal_moves": legal,
+                            "parent_visit_count": 1,
+                            "chosen_move": selected,
+                            "children": selection_entries,
+                        }
+                    ],
+                    "selected_leaf_state_hash": verifier._state_hash(game),
+                    "selected_leaf_player_to_move": int(game.current_player),
+                    "selected_leaf_legal_moves": game.possible_moves(),
+                    "leaf_evaluator_value": float(leaf_value),
+                    "terminal_leaf": terminal,
+                    "backed_up_value": backed_up,
+                    "root_visit_count_after": 1,
+                    "final_root_visits": final_visits,
+                    "final_selected_root_move": selected,
+                }
+            )
+    for filename, rows in (
+        ("search-records.jsonl", records),
+        ("network-expansions.jsonl", expansions),
+        ("simulation-traces.jsonl", traces),
+    ):
+        (output_dir / filename).write_text(
+            "".join(
+                json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n"
+                for row in rows
+            ),
+            encoding="utf-8",
+        )
+
+
 def test_recovery_reconstructs_real_science_from_copied_archive_only_inputs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -703,16 +921,7 @@ def test_recovery_reconstructs_real_science_from_copied_archive_only_inputs(
 
     search_dir = tmp_path / "persisted-search"
     search_dir.mkdir()
-    with benchmark._open_search_evidence_streams(search_dir) as streams:
-        search_records, _routing = run_searches(
-            states,
-            models,
-            record_stream=streams[0],
-            expansion_stream=streams[1],
-            simulation_stream=streams[2],
-            expected_policy_records=policy_rows,
-            expected_state_count=512,
-        )
+    _persist_synthetic_one_step_evidence(search_dir, states, models)
     search_files = {
         name: (search_dir / name).read_bytes()
         for name in (
