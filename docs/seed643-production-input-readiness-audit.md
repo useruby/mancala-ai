@@ -104,6 +104,13 @@ The final candidate check records its source commit, authenticated input
 inventory and inventory digest in the readiness result. The authenticated
 archive member counts were:
 
+- Candidate source commit: `a840ef92f85f646ddb9e1556fd66fd30eb7dd3ea`
+- Registered artifact inputs: 54
+- Physical copies including the historical encoder source: 55
+- Canonical authenticated path/digest inventory SHA-256:
+  `fdc81f9bb818f8aee082f35ffa883f8c7b1dd3048d40ab3e5c7c26d1b8da7735`
+- Result: `passed`; original-path fallback: `false`
+
 | Archive group | Members |
 |---|---:|
 | Seed 636 | 22 |
