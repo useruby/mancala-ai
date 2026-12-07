@@ -82,10 +82,15 @@ def test_registration_authorization_requires_owner_merge_and_bound_protocols(
         ],
     }
     monkeypatch.setattr(
-        authorization, "_github_json", lambda endpoint: responses[endpoint]
+        experiment_lifecycle, "github_json", lambda endpoint: responses[endpoint]
+    )
+    monkeypatch.setattr(
+        experiment_lifecycle,
+        "github_json_pages",
+        lambda endpoint: responses[endpoint],
     )
     pull["merged_by"] = {"login": "other-user"}
-    with pytest.raises(PermissionError, match="metadata_invalid"):
+    with pytest.raises(PermissionError, match="pr_metadata_invalid"):
         authorization.authorize_execution(destination, merge, 6999)
     pull["merged_by"] = {"login": "useruby"}
     receipt = authorization.authorize_execution(destination, merge, 6999)
@@ -93,7 +98,7 @@ def test_registration_authorization_requires_owner_merge_and_bound_protocols(
     assert receipt["merge_commit"] == merge
     assert receipt["merged_by"] == "useruby"
 
-    with pytest.raises(PermissionError, match="metadata_invalid"):
+    with pytest.raises(PermissionError, match="pr_metadata_invalid"):
         authorization.authorize_execution(destination, merge, 6998)
     for update in (
         {"state": "open"},
@@ -109,12 +114,12 @@ def test_registration_authorization_requires_owner_merge_and_bound_protocols(
     ):
         original = dict(pull)
         pull.update(update)
-        with pytest.raises(PermissionError, match="metadata_invalid"):
+        with pytest.raises(PermissionError, match="pr_metadata_invalid"):
             authorization.authorize_execution(destination, merge, 6999)
         pull.clear()
         pull.update(original)
     responses[f"repos/{authorization.REPOSITORY}/pulls/6999/files?per_page=100"] = []
-    with pytest.raises(PermissionError, match="amendment_missing"):
+    with pytest.raises(PermissionError, match="does_not_change_registration"):
         authorization.authorize_execution(destination, merge, 6999)
     responses[f"repos/{authorization.REPOSITORY}/pulls/6999/files?per_page=100"] = [
         {"filename": authorization.REGISTRATION_PATH}
@@ -331,7 +336,12 @@ def test_domain_freeze_binds_authorized_seed643_search_contract(
         ],
     }
     monkeypatch.setattr(
-        authorization, "_github_json", lambda endpoint: responses[endpoint]
+        experiment_lifecycle, "github_json", lambda endpoint: responses[endpoint]
+    )
+    monkeypatch.setattr(
+        experiment_lifecycle,
+        "github_json_pages",
+        lambda endpoint: responses[endpoint],
     )
     monkeypatch.setattr(
         authorization, "_validate_registered_inputs", lambda _registration: None

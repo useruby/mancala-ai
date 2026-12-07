@@ -173,8 +173,6 @@ def authorize_execution(
     registration_path: Path, source_commit: str, pull_number: int
 ) -> dict[str, Any]:
     """Authenticate the explicitly selected PR directly; its number is not approval."""
-    if type(pull_number) is not int or pull_number <= 0:
-        raise PermissionError("seed643_registration_pr_number_invalid")
     if registration_path.is_symlink() or not registration_path.is_file():
         raise PermissionError("seed643_registration_file_invalid")
     raw = registration_path.read_bytes()
@@ -183,48 +181,14 @@ def authorize_execution(
     root = Path(_git(registration_path.parent, "rev-parse", "--show-toplevel"))
     if registration_path.resolve().relative_to(root).as_posix() != REGISTRATION_PATH:
         raise PermissionError("seed643_registration_path_invalid")
-    if _git_bytes(root, "show", f"{source_commit}:{REGISTRATION_PATH}") != raw:
-        raise PermissionError("seed643_registration_blob_mismatch")
-    pull = _github_json(f"repos/{REPOSITORY}/pulls/{pull_number}")
-    base = pull.get("base", {})
-    head = pull.get("head", {})
-    base_sha = base.get("sha")
-    head_sha = head.get("sha")
-    if (
-        pull.get("number") != pull_number
-        or pull.get("state") != "closed"
-        or not pull.get("merged_at")
-        or pull.get("merged_by", {}).get("login") != PROJECT_OWNER
-        or pull.get("merge_commit_sha") != source_commit
-        or base.get("ref") != "main"
-        or base.get("repo", {}).get("full_name") != REPOSITORY
-        or not isinstance(base_sha, str)
-        or not isinstance(head_sha, str)
-        or _git(root, "rev-parse", "--verify", f"{base_sha}^{{commit}}") != base_sha
-        or _git(root, "rev-parse", "--verify", f"{head_sha}^{{commit}}") != head_sha
-        or not _is_ancestor(root, base_sha, source_commit)
-        or not _is_ancestor(root, head_sha, source_commit)
-    ):
-        raise PermissionError("seed643_registration_pr_metadata_invalid")
-    files = _github_json(f"repos/{REPOSITORY}/pulls/{pull_number}/files?per_page=100")
-    if not any(row.get("filename") == REGISTRATION_PATH for row in files):
-        raise PermissionError("seed643_registration_amendment_missing_from_pr")
-    for relative, expected in registration["protocol_documents"].items():
-        if Path(relative).is_absolute() or ".." in Path(relative).parts:
-            raise PermissionError("seed643_protocol_path_invalid")
-        blob = _git_bytes(root, "show", f"{source_commit}:{relative}")
-        if hashlib.sha256(blob).hexdigest() != expected:
-            raise PermissionError(f"seed643_protocol_hash_mismatch:{relative}")
-    return {
-        "pull_number": pull_number,
-        "pr_url": pull.get("html_url"),
-        "merge_commit": source_commit,
-        "merged_at": pull["merged_at"],
-        "merged_by": PROJECT_OWNER,
-        "registration_sha256": hashlib.sha256(raw).hexdigest(),
-        "registration_path": REGISTRATION_PATH,
-        "source_tree": _git(root, "rev-parse", f"{source_commit}^{{tree}}"),
-    }
+    return lifecycle.authorize_owner_merged_pr(
+        root,
+        pull_number=pull_number,
+        source_commit=source_commit,
+        registration_path=REGISTRATION_PATH,
+        registration=registration,
+        expected_scope=registration["execution_scope"],
+    )
 
 
 def _validate_registered_inputs(registration: dict[str, Any]) -> None:
