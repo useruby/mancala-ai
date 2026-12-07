@@ -1,0 +1,9 @@
+{
+  "criteria_not_reconstructed": [
+    "Attempt-specific domain resource receipt measurements are unavailable: the original attempt has only a failed lifecycle terminal and no successful domain execution receipt."
+  ],
+  "schema": "seed643-post-search-recovery-limitation-v1",
+  "source_attempt_id": "attempt-0002",
+  "source_attempt_status": "failed",
+  "status": "reconstruction_verified_with_limitations"
+}

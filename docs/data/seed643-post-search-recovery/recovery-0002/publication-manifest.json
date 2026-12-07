@@ -1,0 +1,64 @@
+{
+  "attempt_id": "recovery-0002",
+  "attempt_verification": {
+    "attempt_id": "recovery-0002",
+    "experiment_id": "seed643-post-search-recovery",
+    "input_artifact_mismatches": [],
+    "input_artifacts_verified": true,
+    "integrity_verified": true,
+    "manifest_sha256": "47dea48dec1f75af1d82843c01dfbab613732d78022d01659cd8deecaa3a1a6c",
+    "outputs_verified": 4,
+    "status": "completed",
+    "verified": true
+  },
+  "experiment_id": "seed643-post-search-recovery",
+  "files": [
+    {
+      "path": "manifest.json",
+      "sha256": "47dea48dec1f75af1d82843c01dfbab613732d78022d01659cd8deecaa3a1a6c",
+      "size_bytes": 7725
+    },
+    {
+      "path": "completed.json",
+      "sha256": "ae06afcb49c084eb7d6b76f0e5c8fcf4e565ab78340d8312fffa6a31be248a05",
+      "size_bytes": 1786
+    },
+    {
+      "path": "recovery-binding.json",
+      "sha256": "fbb15804ed46dbb0ff869a50191ca1fc55bbb9f31fa6458addf40f98beb0d4ef",
+      "size_bytes": 11915
+    },
+    {
+      "path": "authentication.json",
+      "sha256": "735ae75242ebbc9b0dce10a48c6bdfeb2145e3bf12af4887a88921bdd39c3011",
+      "size_bytes": 97887
+    },
+    {
+      "path": "verification.json",
+      "sha256": "44a63ea11d22f129bd2a6d4682eefdd99621588b9f7876d2ca1a408ce42ad202",
+      "size_bytes": 1129170
+    },
+    {
+      "path": "limitation.json",
+      "sha256": "b9a762d4bf8cf0e2e7569ca1fd56ce9aa09d424d060aecde4fc99d632b353f12",
+      "size_bytes": 411
+    },
+    {
+      "path": "stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    {
+      "path": "archive-reference.json",
+      "sha256": "274ae1092437800acb76820c10c7f22911be5f6ff2b4042e2b9bc234f0797209",
+      "size_bytes": 868
+    },
+    {
+      "path": "seed643-post-search-recovery--recovery-0002.archive-manifest.json",
+      "sha256": "37f77347cf2675f50a57b531e271d6e103aff0e1c8df1f376b7f3e040ccb62c6",
+      "size_bytes": 29093
+    }
+  ],
+  "schema": "mancala-experiment-publication-v1",
+  "source_commit": "763de02820732121dac61844834564dfa168f277"
+}
