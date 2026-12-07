@@ -55,7 +55,7 @@
   },
   "objective": "Authenticate preserved Seed 643 attempt-0002 artifacts, independently replay its recorded network expansions and PUCT traces, and reconstruct the originally registered metrics and criteria.",
   "prohibitions": [
-    "Exactly one recovery-0002 is authorized after owner merge; no recovery-0003 or any further attempt.",
+    "No Seed 643 attempt-0003. Exactly one recovery-0002 is authorized after owner merge; no recovery-0003 or any further recovery attempt.",
     "No new MCTS simulations, search, oracle queries, training, evaluation games, population changes, scientific threshold changes, or candidate promotion.",
     "Do not modify or overwrite attempt-0001, attempt-0002, their archives, sidecars, manifests, or failed terminals; preserve recovery-0001 and all of its output and archive evidence unchanged.",
     "Do not fabricate a successful execution receipt, replace the failed terminal, waive acceptance criteria, or classify the original execution as successful."
