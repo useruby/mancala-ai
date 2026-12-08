@@ -1452,9 +1452,14 @@ def _nested_equal(left: Any, right: Any) -> bool:
 
 
 def _copy_registered_inputs(
-    registration: dict[str, Any], root: Path
+    registration: dict[str, Any],
+    root: Path,
+    *,
+    source_overrides: dict[str, Path] | None = None,
 ) -> dict[str, Path]:
-    return experiment_lifecycle.copy_registered_inputs(registration, root)
+    return experiment_lifecycle.copy_registered_inputs(
+        registration, root, source_overrides=source_overrides
+    )
 
 
 def _physical_path(copied: dict[str, Path], suffix: str) -> Path:

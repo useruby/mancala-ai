@@ -221,6 +221,45 @@ class ExperimentLifecycleTests(unittest.TestCase):
                     corrupt_registration, Path(directory) / "copies"
                 )
 
+    def test_registered_input_copy_accepts_digest_checked_historical_source_override(
+        self,
+    ) -> None:
+        registration = lifecycle.load_worktree_registration(self.worktree)[0]
+        original = str(self.input_path)
+        with tempfile.TemporaryDirectory(dir=self.root) as directory:
+            historical = Path(directory) / "historical-input.json"
+            historical.write_bytes(self.input_path.read_bytes())
+            copied = lifecycle.copy_registered_inputs(
+                registration,
+                Path(directory) / "copies",
+                source_overrides={original: historical},
+            )
+            self.assertEqual(
+                copied[original].read_bytes(), self.input_path.read_bytes()
+            )
+
+        with tempfile.TemporaryDirectory(dir=self.root) as directory:
+            historical = Path(directory) / "wrong-input.json"
+            historical.write_text("different authenticated source", encoding="utf-8")
+            with self.assertRaisesRegex(
+                ValueError, "registered_input_copy_hash_mismatch"
+            ):
+                lifecycle.copy_registered_inputs(
+                    registration,
+                    Path(directory) / "copies",
+                    source_overrides={original: historical},
+                )
+
+        with tempfile.TemporaryDirectory(dir=self.root) as directory:
+            with self.assertRaisesRegex(
+                ValueError, "registered_input_source_override_invalid"
+            ):
+                lifecycle.copy_registered_inputs(
+                    registration,
+                    Path(directory) / "copies",
+                    source_overrides={"/unregistered/input": self.input_path},
+                )
+
     def test_repeatable_readiness_does_not_consume_attempt_or_mutate_records(
         self,
     ) -> None:

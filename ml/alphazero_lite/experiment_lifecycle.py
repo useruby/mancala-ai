@@ -90,7 +90,10 @@ def artifact_sha256(path: Path) -> str:
 
 
 def copy_registered_inputs(
-    registration: dict[str, Any], destination_root: Path
+    registration: dict[str, Any],
+    destination_root: Path,
+    *,
+    source_overrides: dict[str, Path] | None = None,
 ) -> dict[str, Path]:
     """Physically copy and authenticate every registered file or directory input.
 
@@ -100,10 +103,13 @@ def copy_registered_inputs(
     inputs = registration.get("input_artifacts")
     if not isinstance(inputs, dict) or not inputs:
         raise ValueError("registered_input_inventory_missing")
+    overrides = source_overrides or {}
+    if not isinstance(overrides, dict) or not set(overrides).issubset(inputs):
+        raise ValueError("registered_input_source_override_invalid")
     destination_root.mkdir(parents=True, exist_ok=False)
     copied: dict[str, Path] = {}
     for index, (raw_path, expected_digest) in enumerate(inputs.items()):
-        source = Path(raw_path)
+        source = Path(overrides.get(raw_path, Path(raw_path)))
         if source.is_symlink() or not source.exists():
             raise ValueError(f"registered_input_missing_or_symlink:{raw_path}")
         destination = destination_root / f"input-{index:04d}-{source.name}"
