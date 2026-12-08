@@ -431,6 +431,17 @@ class ExperimentLifecycleTests(unittest.TestCase):
         self.assertTrue(readiness["source_clean"])
         attempt_dir = self._freeze("attempt-001", "", argv=command)
         frozen_inventory = lifecycle.artifact_sha256(attempt_dir)
+        preservation_readiness = experiment_readiness.check_readiness(
+            self.worktree,
+            self.root / "attempt-preservation-scratch",
+            self.root / "attempt-preservation-readiness.json",
+            lambda scratch: (
+                experiment_readiness_reference.authenticate_registered_inputs(
+                    registration["input_artifacts"], scratch / "physical-inputs"
+                )
+            ),
+        )
+        self.assertEqual(preservation_readiness["status"], "passed")
         self.assertEqual(lifecycle.artifact_sha256(attempt_dir), frozen_inventory)
         result = self._execute(attempt_dir)
         self.assertEqual(result["status"], "completed")

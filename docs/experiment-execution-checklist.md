@@ -22,6 +22,8 @@ progress; it does not authorize a retry or scope change.
 - [ ] Publish one focused registration PR; obtain independent review and wait
       for explicit owner merge into `main`. The shared lifecycle authorization
       must authenticate the PR and committed registration/protocol objects.
+      Freeze attempts from that exact owner-merge commit; any source change
+      requires a new owner-merged registration PR and exact merge commit.
 
 ## Before each scientific attempt
 
@@ -53,8 +55,10 @@ progress; it does not authorize a retry or scope change.
 
 ## Recovery
 
-- [ ] Do not automatically retry or resume. Obtain separate explicit
-      owner-merged authorization for recovery, including its bounded mechanical
-      scope and resource/stop limits.
+- [ ] Never automatically retry or resume. A scientific retry requires a
+      separate owner-merged registration PR defining its scope and bounds. A
+      mechanical recovery requires separate owner-merged authorization naming
+      permitted actions, attempt/evidence bounds, resource limits, and stop
+      conditions; it cannot broaden scientific scope.
 - [ ] Preserve the failed attempt and create a new attempt identity for every
       authorized recovery. If authorization or bounds are unclear, stop.

@@ -35,13 +35,16 @@ alternative infrastructure.
 Ordinary unit tests and synthetic implementation regression tests are not
 research experiments and do not require experiment registration.
 
-Every experiment MUST use the shared explicit-PR owner-merge authorization,
-complete registered artifact/dependency inventory, shared production input
-consumers for readiness and execution, repeatable real-input readiness before
-freezing, and successful clean-source readiness on the exact execution
-candidate. Synthetic integration MUST exercise the actual frozen command and
-the lifecycle through verification, archive, and publication. Attempt records
-and external archives are create-only. Preserve failed attempts; a mechanical
+Every experiment MUST use the shared explicit-PR owner-merge authorization and
+freeze its attempt from the exact owner-merge commit. It MUST register a
+complete artifact/dependency inventory; authorization registrations MUST
+include `execution_scope` and hashed `protocol_documents`. Experiments MUST use
+shared production input consumers for readiness and execution, pass repeatable
+real-input readiness before freezing, and pass clean-source readiness on the
+exact execution candidate. Synthetic integration MUST exercise the actual
+frozen command and lifecycle through verification, archive, and publication.
+Attempt records and external archives are create-only. Preserve failed
+attempts; a mechanical
 recovery requires separate explicit authorization and MUST be bounded by that
 authorization. Keep repeatable development validation distinct from authorized
 scientific execution. Experiment-specific adapters own scientific scope and
