@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import shutil
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,6 +17,7 @@ from jsonschema import Draft202012Validator
 
 from ml.alphazero_lite import experiment_lifecycle as lifecycle
 from ml.alphazero_lite import experiment_readiness
+from ml.alphazero_lite import experiment_readiness_reference
 
 REPO = Path(__file__).parents[2]
 
@@ -31,14 +33,30 @@ class ExperimentLifecycleTests(unittest.TestCase):
         self._git("init", "-b", "main")
         self._git("config", "user.name", "Lifecycle Test")
         self._git("config", "user.email", "lifecycle-test@example.invalid")
+        (self.repo / ".gitignore").write_text("__pycache__/\n*.py[cod]\n")
         (self.repo / "README.md").write_text("fixture repository\n")
+        package = self.repo / "ml" / "alphazero_lite"
+        package.mkdir(parents=True)
+        (self.repo / "ml" / "__init__.py").write_text("")
+        (package / "__init__.py").write_text("")
+        for module in ("experiment_lifecycle.py", "experiment_readiness_reference.py"):
+            shutil.copy2(REPO / "ml" / "alphazero_lite" / module, package / module)
         self.input_path = self.repo / "input.json"
-        self.input_path.write_text('{"input":1}\n')
         self.dataset_dir = self.repo / "dataset"
         self.dataset_dir.mkdir()
+        self.input_path.write_text(
+            json.dumps({"dependency": str(self.dataset_dir / "shard.jsonl")}) + "\n"
+        )
         self.dataset_member = self.dataset_dir / "shard.jsonl"
         self.dataset_member.write_text('{"sample":1}\n')
-        self._git("add", "README.md", "input.json", "dataset/shard.jsonl")
+        self._git(
+            "add",
+            ".gitignore",
+            "README.md",
+            "input.json",
+            "dataset/shard.jsonl",
+            "ml",
+        )
         self._git("commit", "-m", "initial fixture")
         self.base_commit = self._git("rev-parse", "HEAD")
         self.worktrees = self.root / "worktrees"
@@ -113,6 +131,7 @@ class ExperimentLifecycleTests(unittest.TestCase):
         *,
         timeout: int = 15,
         output_path: str = "result.json",
+        argv: list[str] | None = None,
     ) -> Path:
         output_relative = output_path
         output_path = (
@@ -123,7 +142,7 @@ class ExperimentLifecycleTests(unittest.TestCase):
             / attempt_id
             / output_path
         )
-        command = [sys.executable, "-c", code, str(output_path)]
+        command = argv or [sys.executable, "-c", code, str(output_path)]
         registered_inputs = lifecycle.load_worktree_registration(self.worktree)[0][
             "input_artifacts"
         ]
@@ -245,6 +264,134 @@ class ExperimentLifecycleTests(unittest.TestCase):
                 lambda _scratch: {},
             )
 
+    def test_readiness_rejects_malformed_and_unresolvable_transitive_inputs(
+        self,
+    ) -> None:
+        cases = (
+            ("malformed", "{", "JSONDecodeError"),
+            (
+                "missing-transitive",
+                json.dumps({"dependency": str(self.root / "not-present.jsonl")}),
+                "physical_input_copy_mapping_missing",
+            ),
+            (
+                "unmapped-transitive",
+                json.dumps({"dependency": str(self.root / "unregistered.jsonl")}),
+                "physical_input_copy_mapping_missing",
+            ),
+        )
+        (self.root / "unregistered.jsonl").write_text('{"sample":2}\n')
+        for label, contents, error_fragment in cases:
+            with self.subTest(label=label):
+                source = self.root / label / "input.json"
+                source.parent.mkdir()
+                source.write_text(contents)
+                registration = {
+                    "input_artifacts": {
+                        str(source): lifecycle.sha256_file(source),
+                    }
+                }
+                with self.assertRaisesRegex(ValueError, error_fragment):
+                    experiment_readiness.check_readiness(
+                        self.worktree,
+                        self.root / f"scratch-{label}",
+                        self.root / f"report-{label}.json",
+                        lambda scratch: (
+                            experiment_readiness_reference.authenticate_registered_inputs(
+                                registration["input_artifacts"], scratch / "copies"
+                            )
+                        ),
+                    )
+                report = json.loads((self.root / f"report-{label}.json").read_text())
+                self.assertEqual(report["status"], "failed")
+
+    def test_readiness_canonicalizes_aliases_and_rejects_unsafe_report_paths(
+        self,
+    ) -> None:
+        canonical_parent = self.root / "canonical"
+        canonical_parent.mkdir()
+        alias_parent = self.root / "alias"
+        alias_parent.symlink_to(canonical_parent, target_is_directory=True)
+        called = False
+
+        def authenticate(_scratch: Path) -> dict:
+            nonlocal called
+            called = True
+            return {}
+
+        aliased_scratch = alias_parent / "scratch"
+        with self.assertRaisesRegex(ValueError, "report_must_not_be_inside_scratch"):
+            experiment_readiness.check_readiness(
+                self.worktree,
+                aliased_scratch,
+                aliased_scratch / "report.json",
+                authenticate,
+            )
+        self.assertFalse(called)
+
+        existing_report = canonical_parent / "existing.json"
+        existing_report.write_text("{}")
+        with self.assertRaisesRegex(FileExistsError, "readiness_report_must_be_new"):
+            experiment_readiness.check_readiness(
+                self.worktree,
+                canonical_parent / "fresh-scratch",
+                alias_parent / "existing.json",
+                authenticate,
+            )
+        self.assertFalse(called)
+
+        repository_alias = self.root / "repository-alias"
+        repository_alias.symlink_to(self.worktree, target_is_directory=True)
+        runtime_alias = repository_alias / ".experiment" / "runtime" / "readiness.json"
+        with self.assertRaisesRegex(
+            ValueError, "readiness_report_must_not_be_attempt_runtime"
+        ):
+            experiment_readiness.check_readiness(
+                self.worktree,
+                canonical_parent / "another-scratch",
+                runtime_alias,
+                authenticate,
+            )
+        self.assertFalse(called)
+
+    def test_readiness_rejects_scratch_in_protected_attempt_runtime(self) -> None:
+        called = False
+
+        def authenticate(_scratch: Path) -> dict:
+            nonlocal called
+            called = True
+            return {}
+
+        protected_scratch = (
+            self.worktree / ".experiment" / "runtime" / "readiness-scratch"
+        )
+        with self.assertRaisesRegex(
+            ValueError, "readiness_scratch_must_not_be_attempt_runtime"
+        ):
+            experiment_readiness.check_readiness(
+                self.worktree,
+                protected_scratch,
+                self.root / "safe-report.json",
+                authenticate,
+            )
+        self.assertFalse(called)
+
+    def test_dirty_source_is_development_readiness_not_final_evidence(self) -> None:
+        marker = self.worktree / "uncommitted-development-marker"
+        marker.write_text("development only\n")
+        try:
+            report = experiment_readiness.check_readiness(
+                self.worktree,
+                self.root / "dirty-scratch",
+                self.root / "dirty-readiness.json",
+                lambda _scratch: {"checked": True},
+            )
+        finally:
+            marker.unlink()
+        self.assertFalse(report["source_clean"])
+        self.assertEqual(report["evidence_classification"], "development-readiness")
+        self.assertTrue(report["source_tree"])
+
     def test_success_archive_publication_and_safe_cleanup(self) -> None:
         with self.assertRaisesRegex(ValueError, "registered_linked_worktree"):
             lifecycle._validate_experiment_worktree(self.repo)
@@ -252,11 +399,45 @@ class ExperimentLifecycleTests(unittest.TestCase):
         self.assertTrue(
             any(record["experiment_id"] == "demo-001" for record in registered)
         )
-        code = "import json,sys; from pathlib import Path; Path(sys.argv[1]).write_text(json.dumps({'answer':42},sort_keys=True)+'\\n')"
-        attempt_dir = self._freeze("attempt-001", code)
+        attempt_dir = (
+            self.worktree / ".experiment" / "runtime" / "attempts" / "attempt-001"
+        )
+        command = [
+            sys.executable,
+            "-m",
+            "ml.alphazero_lite.experiment_readiness_reference",
+            "--manifest",
+            str(attempt_dir / "manifest.json"),
+            "--output",
+            str(attempt_dir / "result.json"),
+        ]
+        attempt_dir = self._freeze("attempt-001", "", argv=command)
+        frozen_inventory = lifecycle.artifact_sha256(attempt_dir)
+        for module in ("experiment_lifecycle.py", "experiment_readiness_reference.py"):
+            self.assertEqual(
+                lifecycle.sha256_file(self.worktree / "ml" / "alphazero_lite" / module),
+                lifecycle.sha256_file(REPO / "ml" / "alphazero_lite" / module),
+            )
+        registration = lifecycle.load_worktree_registration(self.worktree)[0]
+        readiness = experiment_readiness.check_readiness(
+            self.worktree,
+            self.root / "reference-readiness-scratch",
+            self.root / "reference-readiness.json",
+            lambda scratch: (
+                experiment_readiness_reference.authenticate_registered_inputs(
+                    registration["input_artifacts"], scratch / "physical-inputs"
+                )
+            ),
+        )
+        self.assertEqual(readiness["status"], "passed")
+        self.assertTrue(readiness["source_clean"])
+        self.assertEqual(lifecycle.artifact_sha256(attempt_dir), frozen_inventory)
         result = self._execute(attempt_dir)
         self.assertEqual(result["status"], "completed")
         self.assertEqual(lifecycle.verify_attempt(attempt_dir)["outputs_verified"], 1)
+        self.assertEqual(
+            json.loads((attempt_dir / "result.json").read_text())["answer"], 42
+        )
         reference = lifecycle.archive_attempt(attempt_dir, self.archives)
         archive_result = lifecycle.verify_archive(
             Path(reference["archive_path"]), Path(reference["archive_manifest_path"])
@@ -766,7 +947,9 @@ class ExperimentLifecycleTests(unittest.TestCase):
         self.input_path.write_text("tampered\n")
         with self.assertRaisesRegex(ValueError, "input_artifact_hash_mismatch"):
             self._freeze("attempt-bad-input", "pass")
-        self.input_path.write_text('{"input":1}\n')
+        self.input_path.write_text(
+            json.dumps({"dependency": str(self.dataset_dir / "shard.jsonl")}) + "\n"
+        )
         attempt_dir = self._freeze(
             "attempt-archive-tamper",
             "import json,sys; from pathlib import Path; Path(sys.argv[1]).write_text(json.dumps({'answer':42})+'\\n')",

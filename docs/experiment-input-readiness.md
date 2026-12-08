@@ -14,9 +14,12 @@ report = check_readiness(
 )
 ```
 
-The scratch directory is removed after the check. The report binds the current
-source commit, records the authentication result, and confirms that immutable
-lifecycle attempt records were unchanged. Readiness does not call
+The scratch directory is removed after the check. The report binds source
+commit/tree, records before-and-after clean/dirty status, and confirms that
+immutable lifecycle attempt records were unchanged after scratch cleanup and
+report publication. Dirty checkouts are labeled `development-readiness`; only a
+clean checkout with unchanged source identity is labeled `clean-source-readiness`.
+Readiness does not call
 `freeze_attempt` or `execute_attempt`; use new scratch and report paths when
 repeating it.
 
@@ -26,10 +29,14 @@ inputs. Use `registered_input_path` to resolve a registered path in physical-cop
 mode; absent mappings and missing copy targets fail closed.
 
 The reference synthetic integration is
-`ExperimentLifecycleTests.test_success_archive_publication_and_safe_cleanup`:
-it freezes the exact argv/configuration, executes it through
-`execute_attempt`, verifies receipts and declared outputs, archives and checks
-archive integrity, then prepares publication. Neighboring lifecycle tests cover
-changed inputs/source, retained freeze-digest mismatch, repeated execution, and
-archive/publication rejection paths. These are implementation regressions only;
-they do not authorize a research workload.
+`ExperimentLifecycleTests.test_success_archive_publication_and_safe_cleanup`.
+Readiness and the actual frozen child call the same authenticator in
+`experiment_readiness_reference.py`; the test verifies the copied authenticator
+and lifecycle source are byte-identical to the test process versions. The
+authenticator copies, physically resolves, and parses the registered manifest
+and transitive JSONL dependency. It then freezes the exact argv/configuration,
+executes through `execute_attempt`, verifies receipts and declared outputs,
+archives and checks archive integrity, and prepares publication. Companion
+tests cover malformed authenticated JSON, missing/unmapped transitive inputs,
+path aliases, protected/report destinations, and attempt preservation. These
+are implementation regressions only; they do not authorize a research workload.

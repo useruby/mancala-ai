@@ -122,27 +122,49 @@ def copy_registered_inputs(
 
 def registered_input_path(registration: dict[str, Any], raw_path: str) -> Path:
     """Resolve one registered input, requiring an alias when copy-only mode is set."""
-    source = Path(raw_path).absolute()
+    try:
+        source = Path(raw_path).resolve(strict=True)
+    except FileNotFoundError:
+        # A registered original may have been deliberately removed after its
+        # authenticated physical copy was made. Normalize lexically in that case.
+        source = Path(os.path.abspath(raw_path))
+    except OSError as error:
+        raise ValueError(f"registered_input_path_unresolved:{raw_path}") from error
     if not registration.get("require_physical_input_copies"):
         return source
     aliases = registration.get("physical_input_path_map")
     if not isinstance(aliases, dict):
         raise ValueError("physical_input_path_map_required")
-    exact = aliases.get(str(source))
+    canonical_aliases: dict[Path, Path] = {}
+    for raw, physical in aliases.items():
+        try:
+            try:
+                original = Path(raw).resolve(strict=True)
+            except FileNotFoundError:
+                original = Path(os.path.abspath(raw))
+            canonical_aliases[original] = Path(physical)
+        except OSError as error:
+            raise ValueError(f"physical_input_copy_mapping_invalid:{raw}") from error
+    exact = canonical_aliases.get(source)
     if exact is not None:
         resolved = Path(exact)
         if not resolved.exists() or resolved.is_symlink():
             raise ValueError(f"physical_input_copy_target_missing:{raw_path}")
         return resolved
     candidates = [
-        (Path(raw).absolute(), Path(physical))
-        for raw, physical in aliases.items()
-        if source.is_relative_to(Path(raw).absolute())
+        (raw, physical)
+        for raw, physical in canonical_aliases.items()
+        if source.is_relative_to(raw)
     ]
     if not candidates:
         raise ValueError(f"physical_input_copy_mapping_missing:{raw_path}")
     original_root, physical_root = max(candidates, key=lambda pair: len(pair[0].parts))
     resolved = physical_root / source.relative_to(original_root)
+    try:
+        resolved = resolved.resolve(strict=True)
+        resolved.relative_to(physical_root.resolve(strict=True))
+    except (OSError, ValueError) as error:
+        raise ValueError(f"physical_input_copy_target_missing:{raw_path}") from error
     if not resolved.exists() or resolved.is_symlink():
         raise ValueError(f"physical_input_copy_target_missing:{raw_path}")
     return resolved
