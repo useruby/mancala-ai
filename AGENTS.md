@@ -22,6 +22,10 @@ Agents MUST NOT:
 - Delete worktrees containing unpublished or unarchived experiment artifacts.
 - Merge their own experiment PRs.
 - Bypass the protocol for small or inexpensive experiments.
+- Treat readiness as a security sandbox or use it to run scientific workloads.
+- Replace shared lifecycle authorization, artifact inventory, input consumers,
+  readiness, attempt-record, archive, or publication mechanisms with
+  experiment-specific duplicates.
 
 An experiment-specific instruction may add scientific requirements but MUST NOT
 weaken the standard execution protocol. If the protocol cannot be followed,
@@ -30,6 +34,22 @@ alternative infrastructure.
 
 Ordinary unit tests and synthetic implementation regression tests are not
 research experiments and do not require experiment registration.
+
+Every experiment MUST use the shared explicit-PR owner-merge authorization,
+complete registered artifact/dependency inventory, shared production input
+consumers for readiness and execution, repeatable real-input readiness before
+freezing, and successful clean-source readiness on the exact execution
+candidate. Synthetic integration MUST exercise the actual frozen command and
+the lifecycle through verification, archive, and publication. Attempt records
+and external archives are create-only. Preserve failed attempts; a mechanical
+recovery requires separate explicit authorization and MUST be bounded by that
+authorization. Keep repeatable development validation distinct from authorized
+scientific execution. Experiment-specific adapters own scientific scope and
+input-format validation, completeness checks, and independent scientific
+verification; they MUST call the shared production consumers rather than
+reimplement lifecycle mechanics. Readiness authentication callbacks MUST raise
+on failed validation, MUST NOT perform scientific workloads, and MUST NOT
+modify existing artifacts.
 
 ## Arena Execution
 

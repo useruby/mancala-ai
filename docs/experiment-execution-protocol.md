@@ -53,6 +53,49 @@ operational metadata only and MUST remain ignored; they are never copied into
 the permanent registration directory or committed to `main` at fixed shared
 paths.
 
+## Shared infrastructure and validation boundaries
+
+All experiments MUST use the shared `experiment_lifecycle` owner-merge PR
+authorization, registered-artifact inventory and hashing, attempt records,
+archive, and publication mechanisms. Every direct and transitive input needed
+by the frozen command MUST appear in the registration's complete
+`input_artifacts` inventory and be authenticated. Readiness and the actual
+execution command MUST use the same production input consumers; an
+experiment-specific adapter MUST NOT implement a second readiness-only path.
+
+Experiment-specific adapters remain responsible for validating the registered
+scientific scope, each input's format, dataset/cohort completeness, and
+independent scientific correctness. They MUST compose with shared lifecycle
+and production input-consumer code and MUST NOT duplicate its authorization or
+artifact bookkeeping.
+
+Repeatable development validation—including synthetic tests and repeatable
+real-input readiness—does not authorize a scientific workload. Before freezing
+an attempt, operators MUST pass real-input readiness using fresh scratch and
+report paths. After selecting the exact clean execution candidate, they MUST
+also pass readiness against that exact commit/tree; its report MUST establish
+clean source and preserved source identity. Any later candidate change
+invalidates that evidence. Readiness is a trusted development utility, not a
+security sandbox: its authentication callback MUST raise on any failed
+validation, MUST NOT execute scientific workloads, and MUST NOT modify existing
+artifacts. The utility records and checks source identity and attempt-record
+preservation but cannot constrain arbitrary callback behavior.
+
+Synthetic integration MUST freeze and invoke the actual command intended for
+the registered execution, then exercise the shared lifecycle through terminal
+verification, archive creation and verification, and publication preparation.
+This verifies wiring only; it is not scientific execution or authorization.
+
+All attempt records and external archives are create-only and MUST never be
+overwritten. Failed and partial attempts MUST be retained and accounted for.
+Recovery is a separate operation requiring explicit owner-merged
+authorization; any mechanical recovery MUST be bounded by that authorization,
+must preserve the failed attempt, and must write a new attempt identity. There
+are no automatic retries.
+
+See the concise [reference execution checklist](experiment-execution-checklist.md)
+for the operator's gate-by-gate confirmation list.
+
 Experiment-specific scripts MUST retain the resource controls that matter to their
 workload, including pair-level concurrency, per-game/search workers, checkpoint
 cadence, solver budgets, and stop conditions. The privileged Seed 629
@@ -85,9 +128,9 @@ is no implicit authorization, parameter change, or retry.
 | 2. Prepare the registration, implementation, and tests | In the worktree, the researcher MUST specify the hypothesis, estimand, cohort, exclusions, inputs, seeds, resource budgets, retention class, acceptance criteria, and stop conditions in the permanent experiment-specific registration. The researcher MUST implement and run relevant unit, synthetic-regression, and static checks, then commit the registration and implementation. | Reviewable permanent registration, implementation, tests, and verification source. Failed checks block PR publication. Synthetic implementation tests may run before authorization; research workloads may not. |
 | 3. Publish the registration PR | The author MUST publish a PR against `main` containing the registration, execution scope, protocol/input identities, resource budgets, acceptance criteria, stop conditions, implementation, and tests. | Registration PR and GitHub metadata. Do not launch or resume the registered experiment while this PR is open or unmerged. |
 | 4. Obtain independent review | A reviewer other than the PR author MUST review the registration, scientific protocol, scope, source, tests, inputs, and resource/stop criteria. The author MUST address review feedback before requesting owner merge. | Review record and focused follow-up commits. Unresolved scientific or implementation blockers stop the process. |
-| 5. Project owner merges the registration PR | For `useruby/mancala-ai`, only repository owner `useruby` merging the registration PR into `main` authorizes its explicitly registered scope. The execution entry point MUST verify GitHub PR metadata and registration/protocol blobs in the merge commit. When that entry point requires the exact merge commit as source, stage 6 MUST freeze that commit. The PR author MUST NOT merge their own PR. No separate owner comment, manually prepared approval JSON, copied hash, or authorization reference is required. | Automatically recorded PR number, merge commit, merged-by identity, merge timestamp, and registration digest. A PR not merged by the owner, into `main`, or with mismatched committed objects is unauthorized. Never auto-merge. |
-| 6. Freeze and authenticate the execution configuration | After owner merge, the operator MUST reauthenticate all registered inputs with the relevant independent verifier and freeze the clean source commit/tree, exact command/configuration, runtime, dependencies, device, workers, seeds, resource limits, output paths, and acceptance/stop rules. Configuration MUST conform to the merged registration. | Create-only `manifest.json` validated by [`mancala-experiment-attempt-v1.schema.json`](schemas/mancala-experiment-attempt-v1.schema.json). Changed/missing inputs, dirty source, duplicate attempt identity, or missing budgets block execution. Frozen parameters MUST NOT be changed after observing results. |
-| 7. Execute the registered experiment | The operator MUST execute only through `experiment_lifecycle run`. Immediately before spawn, the runner rechecks identities, exact source commit/tree, clean worktree, and registered input hashes. Domain scripts MUST retain registered resource controls and checkpoints. | `started.json`, outputs, logs, and exactly one terminal record: `completed.json`, `failed.json`, or `interrupted.json`. Timeout, interruption, resource/disk failure, nonzero exit, missing output, or cleanup error is an explicit failed attempt. Each authorized retry/resume requires a new attempt ID and must be allowed by the registration; never retry automatically or overwrite prior attempts. |
+| 5. Project owner merges the registration PR | For `useruby/mancala-ai`, only repository owner `useruby` merging the explicit registration PR into `main` authorizes its explicitly registered scope. Every execution adapter MUST use the shared `experiment_lifecycle` PR authorization and verify GitHub PR metadata and registration/protocol blobs in the merge commit. When that entry point requires the exact merge commit as source, stage 6 MUST freeze that commit. The PR author MUST NOT merge their own PR. No separate owner comment, manually prepared approval JSON, copied hash, or authorization reference is required. | Automatically recorded PR number, merge commit, merged-by identity, merge timestamp, and registration digest. A PR not merged by the owner, into `main`, or with mismatched committed objects is unauthorized. Never auto-merge. |
+| 6. Validate real inputs and freeze the execution configuration | Before freezing, the operator MUST pass repeatable real-input readiness through the same shared production input consumers used by execution, with complete direct and transitive dependencies registered. On the exact clean execution candidate, readiness MUST pass again and record matching commit/tree identity and clean source. Then freeze the exact command/configuration, runtime, dependencies, device, workers, seeds, resource limits, output paths, and acceptance/stop rules. Configuration MUST conform to the merged registration. | Readiness reports use fresh scratch/report paths and are not attempts. A create-only `manifest.json` is validated by [`mancala-experiment-attempt-v1.schema.json`](schemas/mancala-experiment-attempt-v1.schema.json). Changed/missing inputs, incomplete inventory, failed readiness, dirty/mismatched source, duplicate attempt identity, or missing budgets block execution. Frozen parameters MUST NOT be changed after observing results. |
+| 7. Execute the registered experiment | The operator MUST execute only through `experiment_lifecycle run`. Immediately before spawn, the runner rechecks identities, exact source commit/tree, clean worktree, and every registered input hash. Domain scripts MUST retain registered resource controls and checkpoints. | Attempt records and external archives are create-only. `started.json`, outputs, logs, and exactly one terminal record: `completed.json`, `failed.json`, or `interrupted.json`. Timeout, interruption, resource/disk failure, nonzero exit, missing output, or cleanup error is an explicit failed attempt. Preserve failed attempts. A mechanical recovery requires separate explicit owner-merged authorization, is bounded by that scope, uses a new attempt ID, and never overwrites or retries automatically. |
 | 8. Independently verify results | A reviewer independent of execution MUST run lifecycle hash checks and the domain-specific verifier, then check the estimand, cohort, inputs, coverage, acceptance criteria, stop/failure ledger, and final classification. | Verification report and evidence. Infrastructure success is not scientific success; missing or inconsistent evidence is blocked/failed, never inferred successful. |
 | 9. Archive non-Git artifacts and verify integrity | The operator MUST archive every required non-Git artifact, including failed/partial evidence needed to interpret the attempt, using the standard lifecycle. The operator MUST verify archive hashes, member inventory, and safe extraction before relying on the archive. | Archive, sidecar manifest, and reference binding source, attempt-manifest digest, and complete runtime inventory. Preserve originals until verification passes. |
 | 10. Publish the experiment results PR | The author MUST publish a results PR against `main` containing the scientific report, results, verification procedure/output, registration and freeze references, small Git-publishable outputs, and verified archive reference. | Focused results PR with archive URI/path, size, digest, and member manifest. Do not claim results that lack verification. |
