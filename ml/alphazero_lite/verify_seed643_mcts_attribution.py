@@ -1454,21 +1454,7 @@ def _nested_equal(left: Any, right: Any) -> bool:
 def _copy_registered_inputs(
     registration: dict[str, Any], root: Path
 ) -> dict[str, Path]:
-    root.mkdir(parents=True, exist_ok=False)
-    copied: dict[str, Path] = {}
-    for index, (raw, expected) in enumerate(registration["input_artifacts"].items()):
-        source = Path(raw)
-        destination = root / f"input-{index:03d}-{source.name}"
-        if source.is_symlink():
-            raise ValueError("seed643_physical_copy_source_symlink")
-        if source.is_dir():
-            shutil.copytree(source, destination, symlinks=False)
-        else:
-            shutil.copy2(source, destination)
-        if experiment_lifecycle.artifact_sha256(destination) != expected:
-            raise ValueError(f"seed643_physical_input_copy_hash_mismatch:{raw}")
-        copied[raw] = destination
-    return copied
+    return experiment_lifecycle.copy_registered_inputs(registration, root)
 
 
 def _physical_path(copied: dict[str, Path], suffix: str) -> Path:
