@@ -224,6 +224,8 @@ def authenticate_registered_inputs(
     registration_path: Path,
     recovery_registration_path: Path,
     physical_copy_root: Path,
+    *,
+    source_input_overrides: dict[str, Path] | None = None,
 ) -> dict[str, Any]:
     """Run the shared production authentication pipeline on disposable copies."""
     registration = json.loads(registration_path.read_bytes())
@@ -244,9 +246,16 @@ def authenticate_registered_inputs(
     registered_input_count = len(
         set(registration["input_artifacts"]) | set(recovery_inputs)
     )
+    overrides = source_input_overrides or {}
     physical_copy_root.mkdir(parents=True, exist_ok=False)
     source_copies = _copy_registered_inputs(
-        registration, physical_copy_root / "registered-source-inputs"
+        registration,
+        physical_copy_root / "registered-source-inputs",
+        source_overrides={
+            path: source
+            for path, source in overrides.items()
+            if path in registration["input_artifacts"]
+        },
     )
     source_input_paths = set(registration["input_artifacts"])
     missing_recovery_inputs = {
@@ -265,6 +274,11 @@ def authenticate_registered_inputs(
         recovery_copies = _copy_registered_inputs(
             {"input_artifacts": missing_recovery_inputs},
             physical_copy_root / "recovery-source-inputs",
+            source_overrides={
+                path: source
+                for path, source in overrides.items()
+                if path in missing_recovery_inputs
+            },
         )
     copied = source_copies | recovery_copies
     copied_registration = _registration_on_copies(registration, copied, recovery_inputs)
