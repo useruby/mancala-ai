@@ -313,6 +313,10 @@ def analyze_root_cohort(
             "threshold": PRACTICAL_THRESHOLD,
             "classification": _classify_primary(primary),
             "classification_uses_bootstrap": False,
+            "interpretation": (
+                "finite-cohort signed heuristic agreement with common exact W/D/L outcomes; "
+                "not historical-target accuracy, calibrated probability, or playing strength"
+            ),
         },
         "per_stone_bin": per_bin,
         "raw_pooled_paired_differences": raw_pooled,
@@ -467,25 +471,31 @@ def analyze_paired_exact_labeled_leaves(
         for arm in expected_value_sources
     }
     paired_keys = exact_covered["B"].intersection(exact_covered["C"])
+    exact_without_counterpart = {
+        "B": exact_covered["B"] - exact_covered["C"],
+        "C": exact_covered["C"] - exact_covered["B"],
+    }
+
+    def arm_coverage(arm: str) -> dict[str, int]:
+        return {
+            "candidate_expansion_occurrences": candidate_expansions[arm],
+            "candidate_unique_states": len(values[arm]),
+            "missing_exact_label_unique_states": len(values[arm])
+            - len(exact_covered[arm]),
+            "exact_labeled_unique_states_without_counterpart": len(
+                exact_without_counterpart[arm]
+            ),
+            "fully_paired_exact_labeled_unique_states": len(paired_keys),
+            "terminal_leaf_occurrences": terminal_occurrences[arm],
+            "terminal_leaf_unique_states": len(terminal_state_ids[arm]),
+            "terminal_exact_label_covered_unique_states": terminal_exact_covered[arm],
+        }
+
     if not paired_keys:
         return {
             "status": "unavailable",
             "reason": "no identical exact-labeled nonterminal leaf states were available in both B and C",
-            "by_arm": {
-                arm: {
-                    "candidate_expansion_occurrences": candidate_expansions[arm],
-                    "candidate_unique_states": len(values[arm]),
-                    "exact_label_covered_unique_states": len(exact_covered[arm]),
-                    "unmatched_unique_states": len(values[arm])
-                    - len(exact_covered[arm]),
-                    "terminal_leaf_occurrences": terminal_occurrences[arm],
-                    "terminal_leaf_unique_states": len(terminal_state_ids[arm]),
-                    "terminal_exact_label_covered_unique_states": terminal_exact_covered[
-                        arm
-                    ],
-                }
-                for arm in expected_value_sources
-            },
+            "by_arm": {arm: arm_coverage(arm) for arm in expected_value_sources},
             "paired_exact_labeled_unique_states": 0,
         }
 
@@ -508,20 +518,7 @@ def analyze_paired_exact_labeled_leaves(
     return {
         "status": "available",
         "unique_state_metric": True,
-        "by_arm": {
-            arm: {
-                "candidate_expansion_occurrences": candidate_expansions[arm],
-                "candidate_unique_states": len(values[arm]),
-                "exact_label_covered_unique_states": len(exact_covered[arm]),
-                "unmatched_unique_states": len(values[arm]) - len(exact_covered[arm]),
-                "terminal_leaf_occurrences": terminal_occurrences[arm],
-                "terminal_leaf_unique_states": len(terminal_state_ids[arm]),
-                "terminal_exact_label_covered_unique_states": terminal_exact_covered[
-                    arm
-                ],
-            }
-            for arm in expected_value_sources
-        },
+        "by_arm": {arm: arm_coverage(arm) for arm in expected_value_sources},
         "paired_exact_labeled_unique_states": len(paired_rows),
         "paired_expansion_occurrences": {
             "s615": sum(row["s615_expansion_occurrences"] for row in paired_rows),

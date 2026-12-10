@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import resource
 import shutil
+import sys
 import time
 from typing import Any, Iterator
 
@@ -63,7 +64,8 @@ def _apply_resource_limits(registration: dict[str, Any], worktree: Path) -> None
     if free < budgets["minimum_free_disk_bytes"]:
         raise OSError("seed644_minimum_free_disk_preflight_failed")
     cpu_seconds = budgets["cpu_time_limit_seconds"]
-    address_space = budgets["process_rss_limit_bytes"]
+    # This is an RLIMIT_AS virtual-address-space ceiling, not an RSS ceiling.
+    address_space = budgets["address_space_limit_bytes"]
     resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
     resource.setrlimit(resource.RLIMIT_AS, (address_space, address_space))
 
@@ -73,6 +75,9 @@ def _validate_lifecycle_invocation(
     attempt_dir: Path,
     registration: dict[str, Any],
     source_commit: str,
+    registration_pr_number: int,
+    scratch_root: Path,
+    synthetic_fixture: Path | None,
 ) -> None:
     """Require the shared frozen attempt envelope before domain processing."""
     attempt_dir = attempt_dir.resolve(strict=True)
@@ -82,19 +87,57 @@ def _validate_lifecycle_invocation(
         repository_root / ".experiment" / "runtime" / "attempts" / attempt_dir.name
     ).resolve(strict=True)
     expected_outputs = set(OUTPUT_NAMES)
-    command = manifest.get("command", [])
+    budgets = registration["resource_budgets"]
+    expected_command = [
+        sys.executable,
+        "-m",
+        "ml.alphazero_lite.seed644_execution",
+        "--repo",
+        str(repository_root),
+        "--attempt-dir",
+        str(attempt_dir),
+        "--source-commit",
+        source_commit,
+        "--registration-pr-number",
+        str(registration_pr_number),
+        "--scratch-root",
+        str(scratch_root),
+    ]
+    if synthetic_fixture is not None:
+        expected_command.extend(["--synthetic-fixture", str(synthetic_fixture)])
+    additional_limits = manifest.get("resource_budget", {}).get("additional_limits", {})
     if (
         attempt_dir != expected_attempt_root
+        or attempt_dir.name != "attempt-0001"
         or manifest.get("schema") != "mancala-experiment-attempt-v1"
         or manifest.get("status") != "frozen"
         or manifest.get("experiment_id") != registration["experiment_id"]
         or manifest.get("source_commit") != source_commit
+        or manifest.get("worktree_path") != str(repository_root)
+        or manifest.get("command") != expected_command
         or manifest.get("input_artifacts") != registration["input_artifacts"]
         or manifest.get("random_seeds") != registration["random_seeds"]
         or manifest.get("worker_count") != 1
         or set(manifest.get("output_paths", [])) != expected_outputs
-        or not command
-        or "ml.alphazero_lite.seed644_execution" not in command
+        or set(manifest.get("publication_outputs", []))
+        != {"analysis.json", "execution-receipt.json"}
+        or manifest.get("configuration")
+        != {
+            "execution_scope": EXPECTED_SCOPE,
+            "synthetic_fixture": synthetic_fixture is not None,
+        }
+        or manifest.get("resource_budget", {}).get("wall_time_limit_seconds")
+        != budgets["wall_time_limit_seconds"]
+        or manifest.get("resource_budget", {}).get("minimum_free_disk_bytes")
+        != budgets["minimum_free_disk_bytes"]
+        or additional_limits.get("cpu_time_seconds")
+        != budgets["cpu_time_limit_seconds"]
+        or additional_limits.get("address_space_bytes")
+        != budgets["address_space_limit_bytes"]
+        or additional_limits.get("output_storage_bytes")
+        != budgets["output_storage_limit_bytes"]
+        or additional_limits.get("scratch_storage_bytes")
+        != budgets["scratch_storage_limit_bytes"]
         or not (attempt_dir / "started.json").is_file()
         or not (attempt_dir / "stdout.log").is_file()
         or not (attempt_dir / "stderr.log").is_file()
@@ -268,90 +311,14 @@ def _write_analysis(
             "resource_limits": {
                 "wall_seconds": 3600,
                 "cpu_seconds": 1800,
-                "address_space_bytes": 8_589_934_592,
+                "address_space_limit_bytes": 8_589_934_592,
+                "memory_limit_mechanism": "RLIMIT_AS; virtual address space, not RSS",
                 "worker_count": 1,
             },
         },
     )
     if _directory_bytes(output_dir) > 1_073_741_824:
         raise OSError("seed644_output_storage_limit_exceeded")
-
-
-def _synthetic_smoke(attempt_dir: Path, fixture_path: Path | None) -> int:
-    from ml.alphazero_lite.seed644_value_function_quality import analyze_root_cohort
-
-    manifest = json.loads((attempt_dir / "manifest.json").read_bytes())
-    worktree = Path(manifest["worktree_path"]).resolve(strict=True)
-    registration_path = worktree / manifest["registration_path"]
-    registration = json.loads(registration_path.read_bytes())
-    if (
-        manifest.get("experiment_id") != "seed644-synthetic-lifecycle"
-        or registration.get("experiment_type") != "synthetic_regression_test"
-        or "synthetic" not in registration.get("execution_scope", "").lower()
-    ):
-        raise PermissionError("seed644_synthetic_mode_requires_test_registration")
-    _validate_lifecycle_invocation(
-        worktree, attempt_dir, registration, manifest["source_commit"]
-    )
-    if fixture_path is not None:
-        fixture = json.loads(fixture_path.read_bytes())
-        if fixture != {
-            "schema": "seed644-synthetic-fixture-v1",
-            "generator": "fixed-512-state-218-cluster",
-        }:
-            raise ValueError("seed644_synthetic_fixture_contract_invalid")
-    bin_counts = {17: 103, 18: 103, 19: 102, 20: 102, 21: 102}
-    rows = []
-    state_id = 0
-    for stone_bin, count in bin_counts.items():
-        for _index in range(count):
-            best_margin = (-4, -1, 0, 2, 5)[state_id % 5]
-            rows.append(
-                {
-                    "state_id": f"synthetic-state-{state_id:03d}",
-                    "stone_bin": stone_bin,
-                    "opening_cluster_id": f"opening-{state_id % 218:03d}",
-                    "exact_outcome": 1
-                    if best_margin > 0
-                    else -1
-                    if best_margin < 0
-                    else 0,
-                    "best_exact_margin": best_margin,
-                    "exact_action_margins": {"0": best_margin - 1, "1": best_margin},
-                    "optimal_actions": [1],
-                    "b512_prediction": ((state_id % 17) - 8) / 10.0,
-                    "s615_prediction": ((state_id % 19) - 9) / 10.0,
-                }
-            )
-            state_id += 1
-    analysis = analyze_root_cohort(
-        rows,
-        high_tv_state_ids={row["state_id"] for row in rows[:64]},
-        divergent_bc_state_ids={row["state_id"] for row in rows[:12]},
-    )
-    for row in rows:
-        row["seed639_high_tv"] = row["state_id"] in {
-            item["state_id"] for item in rows[:64]
-        }
-        row["bc_action_divergent"] = row["state_id"] in {
-            item["state_id"] for item in rows[:12]
-        }
-    _write_analysis(
-        attempt_dir,
-        rows,
-        {row["state_id"] for row in rows[:64]},
-        {row["state_id"] for row in rows[:12]},
-        analysis,
-        {
-            "status": "unavailable",
-            "reason": "synthetic integration does not include search leaves",
-        },
-        {"synthetic": True},
-        None,
-        synthetic=True,
-        execution_telemetry={"synthetic": True},
-    )
-    return 0
 
 
 def run_production(args: argparse.Namespace) -> int:
@@ -379,12 +346,23 @@ def run_production(args: argparse.Namespace) -> int:
         expected_scope=EXPECTED_SCOPE,
     )
     _validate_lifecycle_invocation(
-        repository_root, args.attempt_dir, registration, args.source_commit
+        repository_root,
+        args.attempt_dir,
+        registration,
+        args.source_commit,
+        args.registration_pr_number,
+        args.scratch_root,
+        args.synthetic_fixture,
     )
     _apply_resource_limits(registration, repository_root)
     started = time.monotonic()
+    children_before = resource.getrusage(resource.RUSAGE_CHILDREN)
     scratch_root = args.scratch_root.absolute()
-    bundle = authenticate_diagnostic_inputs(repository_root, scratch_root)
+    bundle = authenticate_diagnostic_inputs(
+        repository_root,
+        scratch_root,
+        synthetic_fixture_path=args.synthetic_fixture,
+    )
     authenticated = bundle["authenticated"]
     rows, exact_identity_map, leaf_events = _build_root_rows(
         authenticated["search_members"]["search-records.jsonl"],
@@ -406,6 +384,7 @@ def run_production(args: argparse.Namespace) -> int:
         leaf_events, terminal_traces, exact_identity_map
     )
     binding = {
+        "synthetic_input_fixture": args.synthetic_fixture is not None,
         "inherited_registered_input_count": authenticated["registered_input_count"],
         "historical_protocol_binding": bundle["readiness"][
             "historical_protocol_binding"
@@ -414,12 +393,14 @@ def run_production(args: argparse.Namespace) -> int:
             "recovery_archive_member_count"
         ],
         "resource_preflight": bundle["readiness"]["resource_preflight"],
-        "root_readiness": bundle["readiness"]["root_prediction_coverage"],
-        "exact_readiness": bundle["readiness"]["exact_label_coverage"],
+        "root_prediction_coverage": bundle["readiness"]["root_prediction_coverage"],
+        "exact_label_coverage": bundle["readiness"]["exact_label_coverage"],
         "training_lineage": bundle["readiness"]["training_lineage"],
+        "historical_value_semantics": bundle["readiness"]["historical_value_semantics"],
         "input_fallback_used": False,
     }
     elapsed = time.monotonic() - started
+    children_after = resource.getrusage(resource.RUSAGE_CHILDREN)
     _write_analysis(
         args.attempt_dir.absolute(),
         rows,
@@ -429,22 +410,41 @@ def run_production(args: argparse.Namespace) -> int:
         leaf_analysis,
         binding,
         authorization,
-        synthetic=False,
+        synthetic=args.synthetic_fixture is not None,
         execution_telemetry={
             "wall_seconds": elapsed,
             "user_cpu_seconds": resource.getrusage(resource.RUSAGE_SELF).ru_utime,
             "system_cpu_seconds": resource.getrusage(resource.RUSAGE_SELF).ru_stime,
             "process_max_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
             * 1024,
+            "address_space_limit_bytes": registration["resource_budgets"][
+                "address_space_limit_bytes"
+            ],
+            "memory_limit_mechanism": "RLIMIT_AS; virtual address space, not RSS",
+            "child_cpu_user_seconds": children_after.ru_utime
+            - children_before.ru_utime,
+            "child_cpu_system_seconds": children_after.ru_stime
+            - children_before.ru_stime,
+            "child_max_rss_platform_units": children_after.ru_maxrss,
+            "child_max_rss_scope": "process child high-water; not attempt-specific",
             "scratch_bytes_before_cleanup": _directory_bytes(scratch_root),
             "minimum_free_disk_bytes": registration["resource_budgets"][
                 "minimum_free_disk_bytes"
             ],
+            "scratch_storage_limit_bytes": registration["resource_budgets"][
+                "scratch_storage_limit_bytes"
+            ],
+            "output_storage_limit_bytes": registration["resource_budgets"][
+                "output_storage_limit_bytes"
+            ],
         },
     )
-    if elapsed > 3600:
+    if elapsed > registration["resource_budgets"]["wall_time_limit_seconds"]:
         raise TimeoutError("seed644_wall_time_limit_exceeded")
-    if _directory_bytes(scratch_root) > 17_179_869_184:
+    if (
+        _directory_bytes(scratch_root)
+        > registration["resource_budgets"]["scratch_storage_limit_bytes"]
+    ):
         raise OSError("seed644_scratch_storage_limit_exceeded")
     shutil.rmtree(scratch_root)
     return 0
@@ -457,11 +457,8 @@ def main() -> int:
     parser.add_argument("--source-commit")
     parser.add_argument("--registration-pr-number", type=int)
     parser.add_argument("--scratch-root", type=Path)
-    parser.add_argument("--synthetic-smoke", action="store_true")
     parser.add_argument("--synthetic-fixture", type=Path)
     args = parser.parse_args()
-    if args.synthetic_smoke:
-        return _synthetic_smoke(args.attempt_dir, args.synthetic_fixture)
     if (
         not args.source_commit
         or args.registration_pr_number is None

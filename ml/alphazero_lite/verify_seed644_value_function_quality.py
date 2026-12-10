@@ -7,6 +7,8 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import resource
+import time
 from typing import Any, Iterator
 
 from ml.alphazero_lite import experiment_lifecycle
@@ -24,6 +26,18 @@ EXPECTED_OUTPUTS = {
     "bootstrap-replicates.jsonl",
     "execution-receipt.json",
 }
+EXPECTED_SCOPE = (
+    "After owner merge only, authenticate and analyze the exactly 512 frozen Seed 636 roots "
+    "using existing Seed 643 recovery-0002 A/B/C recorded expansion values and Seed 641 exact "
+    "root labels; run the registered paired MAE and secondary descriptive analyses, unchanged "
+    "64-state high-TV summary, 12 fixed exploratory B/C divergence cases, and only fully "
+    "eligible exact-key-matched leaf analysis. No new inference, replay, solver/oracle query, "
+    "MCTS, self-play, training, evaluation games, cohort changes, or promotion."
+)
+
+
+def _scratch_bytes(root: Path) -> int:
+    return sum(path.stat().st_size for path in root.rglob("*") if path.is_file())
 
 
 class _IndependentSplitMix:
@@ -408,6 +422,10 @@ def _independent_leaf_summary(
                 terminal_state_ids[trace["arm"]].add(terminal_state)
     covered = {arm: set(values[arm]).intersection(exact_by_identity) for arm in values}
     paired = covered["B"].intersection(covered["C"])
+    exact_without_counterpart = {
+        "B": covered["B"] - covered["C"],
+        "C": covered["C"] - covered["B"],
+    }
     exact_canonical_ids = {canonical for canonical, _float32 in exact_by_identity}
     terminal_exact_covered = {
         arm: len(terminal_state_ids[arm].intersection(exact_canonical_ids))
@@ -417,8 +435,11 @@ def _independent_leaf_summary(
         arm: {
             "candidate_expansion_occurrences": candidate_expansions[arm],
             "candidate_unique_states": len(values[arm]),
-            "exact_label_covered_unique_states": len(covered[arm]),
-            "unmatched_unique_states": len(values[arm]) - len(covered[arm]),
+            "missing_exact_label_unique_states": len(values[arm]) - len(covered[arm]),
+            "exact_labeled_unique_states_without_counterpart": len(
+                exact_without_counterpart[arm]
+            ),
+            "fully_paired_exact_labeled_unique_states": len(paired),
             "terminal_leaf_occurrences": terminal_occurrences[arm],
             "terminal_leaf_unique_states": len(terminal_state_ids[arm]),
             "terminal_exact_label_covered_unique_states": terminal_exact_covered[arm],
@@ -496,55 +517,6 @@ def _rebuild_bootstrap(
     return estimates, attempts, clusters
 
 
-def verify_synthetic_outputs(attempt_dir: Path) -> dict[str, Any]:
-    """Independently verify the same command's synthetic lifecycle outputs."""
-    attempt_dir = attempt_dir.resolve(strict=True)
-    results = json.loads((attempt_dir / "analysis.json").read_bytes())
-    if results.get("synthetic") is not True:
-        raise ValueError("seed644_synthetic_verifier_requires_synthetic_receipt")
-    rows = _read_jsonl(attempt_dir / "per-state-results.jsonl")
-    if len(rows) != 512 or len({row.get("state_id") for row in rows}) != 512:
-        raise ValueError("seed644_verify_synthetic_root_count_invalid")
-    if {
-        stone_bin: sum(row.get("stone_bin") == stone_bin for row in rows)
-        for stone_bin in BIN_ORDER
-    } != EXPECTED_BIN_COUNTS:
-        raise ValueError("seed644_verify_synthetic_bin_quota_invalid")
-    if sum(row.get("seed639_high_tv") is True for row in rows) != 64:
-        raise ValueError("seed644_verify_synthetic_high_tv_count_invalid")
-    if sum(row.get("bc_action_divergent") is True for row in rows) != 12:
-        raise ValueError("seed644_verify_synthetic_divergence_count_invalid")
-    estimate = _fixed_bin_mae_difference(rows)
-    if not math.isclose(
-        results["analysis"]["primary"]["estimate"], estimate, rel_tol=0.0, abs_tol=1e-14
-    ):
-        raise ValueError("seed644_verify_synthetic_primary_mismatch")
-    _assert_tree(
-        _expected_descriptive_summaries(rows), results["analysis"], "synthetic.analysis"
-    )
-    if results["conditional_leaf_analysis"].get("status") != "unavailable":
-        raise ValueError("seed644_verify_synthetic_leaf_scope_invalid")
-    bootstrap, _attempts, _clusters = _rebuild_bootstrap(rows)
-    stored = _read_jsonl(attempt_dir / "bootstrap-replicates.jsonl")
-    if len(stored) != len(bootstrap) or any(
-        row.get("replicate_index") != index
-        or not isinstance(row.get("estimate"), (int, float))
-        or not math.isclose(
-            float(row["estimate"]), expected, rel_tol=0.0, abs_tol=1e-14
-        )
-        for index, (row, expected) in enumerate(zip(stored, bootstrap, strict=True))
-    ):
-        raise ValueError("seed644_verify_synthetic_bootstrap_mismatch")
-    return {
-        "schema": "seed644-synthetic-independent-verification-v1",
-        "status": "passed",
-        "root_rows_reconstructed": len(rows),
-        "synthetic_only": True,
-        "bootstrap_replicates_reconstructed": len(bootstrap),
-        "primary_estimate_reconstructed": estimate,
-    }
-
-
 def verify_attempt(
     repository_root: Path,
     attempt_dir: Path,
@@ -552,10 +524,14 @@ def verify_attempt(
     scratch_root: Path,
     source_commit: str,
     registration_pr_number: int,
+    synthetic_fixture_path: Path | None = None,
 ) -> dict[str, Any]:
     """Verify lifecycle integrity and independently reconstruct all root summaries."""
     repository_root = repository_root.resolve(strict=True)
     attempt_dir = attempt_dir.resolve(strict=True)
+    verification_started = time.monotonic()
+    process_usage_before = resource.getrusage(resource.RUSAGE_SELF)
+    child_usage_before = resource.getrusage(resource.RUSAGE_CHILDREN)
     lifecycle_report = experiment_lifecycle.verify_attempt(attempt_dir)
     registration = json.loads((repository_root / REGISTRATION_PATH).read_bytes())
     terminal_manifest = json.loads((attempt_dir / "manifest.json").read_bytes())
@@ -568,12 +544,16 @@ def verify_attempt(
         source_commit=source_commit,
         registration_path=REGISTRATION_PATH.as_posix(),
         registration=registration,
-        expected_scope=registration["execution_scope"],
+        expected_scope=EXPECTED_SCOPE,
     )
     if results.get("registration_pr_authorization") != authorization:
         raise ValueError("seed644_verify_owner_authorization_binding_mismatch")
 
-    input_bundle = authenticate_diagnostic_inputs(repository_root, scratch_root)
+    input_bundle = authenticate_diagnostic_inputs(
+        repository_root,
+        scratch_root,
+        synthetic_fixture_path=synthetic_fixture_path,
+    )
     expected_rows = _rebuild_rows(input_bundle["authenticated"], input_bundle)
     published_rows = _read_jsonl(attempt_dir / "per-state-results.jsonl")
     if len(published_rows) != 512 or published_rows != expected_rows:
@@ -618,6 +598,11 @@ def verify_attempt(
         or primary["classification"] != classification
         or primary["threshold"] != 0.02
         or primary["classification_uses_bootstrap"] is not False
+        or primary.get("interpretation")
+        != (
+            "finite-cohort signed heuristic agreement with common exact W/D/L outcomes; "
+            "not historical-target accuracy, calibrated probability, or playing strength"
+        )
     ):
         raise ValueError("seed644_verify_primary_estimand_or_classification_mismatch")
 
@@ -672,6 +657,11 @@ def verify_attempt(
         results["input_binding"]["training_lineage"],
         "input_binding.training_lineage",
     )
+    _assert_tree(
+        input_bundle["readiness"]["historical_value_semantics"],
+        results["input_binding"]["historical_value_semantics"],
+        "input_binding.historical_value_semantics",
+    )
     for field in (
         "historical_protocol_binding",
         "recovery_archive_member_count",
@@ -692,6 +682,8 @@ def verify_attempt(
         "conditional_leaf_analysis",
     )
 
+    process_usage_after = resource.getrusage(resource.RUSAGE_SELF)
+    child_usage_after = resource.getrusage(resource.RUSAGE_CHILDREN)
     return {
         "schema": "seed644-independent-verification-v1",
         "status": "passed",
@@ -711,6 +703,24 @@ def verify_attempt(
             row["bc_action_divergent"] for row in expected_rows
         ),
         "scientific_prohibitions_observed": results["prohibited_workloads_performed"],
+        "verification_resource_usage": {
+            "wall_seconds": time.monotonic() - verification_started,
+            "process_user_cpu_seconds": (
+                process_usage_after.ru_utime - process_usage_before.ru_utime
+            ),
+            "process_system_cpu_seconds": (
+                process_usage_after.ru_stime - process_usage_before.ru_stime
+            ),
+            "process_max_rss_bytes": process_usage_after.ru_maxrss * 1024,
+            "child_user_cpu_seconds": child_usage_after.ru_utime
+            - child_usage_before.ru_utime,
+            "child_system_cpu_seconds": child_usage_after.ru_stime
+            - child_usage_before.ru_stime,
+            "child_max_rss_platform_units": child_usage_after.ru_maxrss,
+            "child_max_rss_scope": "process child high-water; not attempt-specific",
+            "scratch_bytes_after_input_authentication": _scratch_bytes(scratch_root),
+            "resource_preflight": input_bundle["readiness"]["resource_preflight"],
+        },
     }
 
 
@@ -722,26 +732,24 @@ def main() -> int:
     parser.add_argument("--registration-pr-number", type=int)
     parser.add_argument("--scratch-root", type=Path)
     parser.add_argument("--report", type=Path, required=True)
-    parser.add_argument("--synthetic", action="store_true")
+    parser.add_argument("--synthetic-fixture", type=Path)
     args = parser.parse_args()
-    if args.synthetic:
-        report = verify_synthetic_outputs(args.attempt_dir)
-    else:
-        if (
-            not args.source_commit
-            or args.registration_pr_number is None
-            or args.scratch_root is None
-        ):
-            parser.error(
-                "production mode requires source commit, registration PR, and scratch root"
-            )
-        report = verify_attempt(
-            args.repo,
-            args.attempt_dir,
-            scratch_root=args.scratch_root,
-            source_commit=args.source_commit,
-            registration_pr_number=args.registration_pr_number,
+    if (
+        not args.source_commit
+        or args.registration_pr_number is None
+        or args.scratch_root is None
+    ):
+        parser.error(
+            "verification requires source commit, registration PR, and scratch root"
         )
+    report = verify_attempt(
+        args.repo,
+        args.attempt_dir,
+        scratch_root=args.scratch_root,
+        source_commit=args.source_commit,
+        registration_pr_number=args.registration_pr_number,
+        synthetic_fixture_path=args.synthetic_fixture,
+    )
     _write_json(args.report, report)
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0

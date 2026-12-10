@@ -1,0 +1,104 @@
+{
+  "historical_protocol": {
+    "archive_member": "physical-copy/registered-source-inputs/input-019-experiment-execution-protocol.md",
+    "logical_path": "/home/alex/Mancala/ai/docs/experiment-execution-protocol.md",
+    "sha256": "69a77cdc24e2828f92d8d9eb96c75f619aa594240910c1684835fc1245519d6b"
+  },
+  "recovery_archive_member_count": 127,
+  "recovery_archive_sha256": "64061ad09febe3e9d2870ae2770ab98ede04e98405b07eab161991fd8671d260",
+  "recovery_sidecar_sha256": "37f77347cf2675f50a57b531e271d6e103aff0e1c8df1f376b7f3e040ccb62c6",
+  "schema": "seed644-seed643-historical-input-binding-v1",
+  "worktree_inputs": [
+    {
+      "archive_member": "physical-copy/recovery-source-inputs/input-002-failed.json",
+      "logical_path": "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0002/failed.json",
+      "registration_kind": "recovery",
+      "sha256": "0b39cd501aa7eaf451839d75a6d9558950493618a4991d719193edad268fb30c",
+      "snapshot_relative_path": "seed643-post-search-recovery/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0002/failed.json"
+    },
+    {
+      "archive_member": "physical-copy/recovery-source-inputs/input-001-manifest.json",
+      "logical_path": "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0002/manifest.json",
+      "registration_kind": "recovery",
+      "sha256": "e548eca16b3cccccf67a311760e83d8ac144890bde8f126c90a5608897cd61b7",
+      "snapshot_relative_path": "seed643-post-search-recovery/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0002/manifest.json"
+    },
+    {
+      "archive_member": "physical-copy/recovery-source-inputs/input-000-registration.json",
+      "logical_path": "/home/alex/Mancala/ai/.worktrees/seed643-post-search-recovery/docs/experiments/seed643-prospective-controlled-mcts-attribution/registration.json",
+      "registration_kind": "recovery",
+      "sha256": "bf32e01e97c46a4992237f7ac5cad94d2e6b5335a2aa293f2e231dedc24c0ba5",
+      "snapshot_relative_path": "seed643-post-search-recovery/docs/experiments/seed643-prospective-controlled-mcts-attribution/registration.json"
+    },
+    {
+      "archive_member": "physical-copy/registered-source-inputs/input-014-failed.json",
+      "logical_path": "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0001/failed.json",
+      "registration_kind": "source",
+      "sha256": "a3b1fd65cb2d7c829c2e01dabfe5dcba222e9b9e803e3303f939958cc99bfe40",
+      "snapshot_relative_path": "seed643-prospective-controlled-mcts-attribution/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0001/failed.json"
+    },
+    {
+      "archive_member": "physical-copy/registered-source-inputs/input-013-manifest.json",
+      "logical_path": "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0001/manifest.json",
+      "registration_kind": "source",
+      "sha256": "8f31a113cdf581054e94e4f0a4e8c6fbdbe7984d1c0eec57d348a91b8822f54b",
+      "snapshot_relative_path": "seed643-prospective-controlled-mcts-attribution/docs/data/seed643-prospective-controlled-mcts-attribution/attempt-0001/manifest.json"
+    },
+    {
+      "archive_member": "physical-copy/registered-source-inputs/input-027-arena.py",
+      "logical_path": "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/arena.py",
+      "registration_kind": "source",
+      "sha256": "c16a668e8f90bd87b59dbc08f6a1ddb3b5ffc912e21cc0564efaceba37e03fe2",
+      "snapshot_relative_path": "seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/arena.py"
+    },
+    {
+      "archive_member": "physical-copy/registered-source-inputs/input-029-experiment_lifecycle.py",
+      "logical_path": "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/experiment_lifecycle.py",
+      "registration_kind": "source",
+      "sha256": "38b103e2e97a754a0a9b4a65897e35b6a72da37597c7d0aead428aed99707474",
+      "snapshot_relative_path": "seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/experiment_lifecycle.py"
+    },
+    {
+      "archive_member": "physical-copy/registered-source-inputs/input-028-kalah_rules.py",
+      "logical_path": "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/kalah_rules.py",
+      "registration_kind": "source",
+      "sha256": "6e5338ef9a85b690f51b6d0d184c8bc0f54c2b28ac084a4a17a88f9f552ad036",
+      "snapshot_relative_path": "seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/kalah_rules.py"
+    },
+    {
+      "archive_member": "physical-copy/registered-source-inputs/input-025-requirements-seed643-mcts.txt",
+      "logical_path": "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/requirements-seed643-mcts.txt",
+      "registration_kind": "source",
+      "sha256": "5c12d85e7c08038d1dd9ffbf8119d12ce808885230a47e2bf65dcd9f114659d5",
+      "snapshot_relative_path": "seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/requirements-seed643-mcts.txt"
+    },
+    {
+      "archive_member": "physical-copy/registered-source-inputs/input-031-seed639_policy_prior_classification.py",
+      "logical_path": "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed639_policy_prior_classification.py",
+      "registration_kind": "source",
+      "sha256": "9040dee1fc1e09c66ec9d6c3c88c58d04d2decce0bd180d4df9b2140d49d76fb",
+      "snapshot_relative_path": "seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed639_policy_prior_classification.py"
+    },
+    {
+      "archive_member": "physical-copy/registered-source-inputs/input-032-seed641_authorization.py",
+      "logical_path": "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed641_authorization.py",
+      "registration_kind": "source",
+      "sha256": "bfa1672b0e407d0e0422a7fdb6de6b49b337faab21b5471529bae405399f7a7f",
+      "snapshot_relative_path": "seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed641_authorization.py"
+    },
+    {
+      "archive_member": "physical-copy/registered-source-inputs/input-030-seed642_raw_policy_exact_quality.py",
+      "logical_path": "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed642_raw_policy_exact_quality.py",
+      "registration_kind": "source",
+      "sha256": "9f46a3c1ce02033c2c6338856c4d048f379ed1bb22d07e56dd24f91840801d65",
+      "snapshot_relative_path": "seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/seed642_raw_policy_exact_quality.py"
+    },
+    {
+      "archive_member": "physical-copy/registered-source-inputs/input-026-self_play.py",
+      "logical_path": "/home/alex/Mancala/ai/.worktrees/seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/self_play.py",
+      "registration_kind": "source",
+      "sha256": "76718efde7ccfb708f4bb0a4314f812bab746d1364cb75ce5c8b3551b635fc0c",
+      "snapshot_relative_path": "seed643-prospective-controlled-mcts-attribution/ml/alphazero_lite/self_play.py"
+    }
+  ]
+}

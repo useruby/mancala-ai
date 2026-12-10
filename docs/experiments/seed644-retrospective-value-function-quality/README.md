@@ -7,12 +7,15 @@ been run. The dedicated worktree was created from current `main` commit
 
 ## Feasibility findings
 
-Final repeatable development readiness is recorded in
-[`feasibility/readiness-015.json`](feasibility/readiness-015.json). It passed
-through the shared `experiment_readiness.check_readiness` routine and the same
-production artifact consumers used by execution:
+Fresh repeatable development readiness is recorded in
+[`feasibility/readiness-dev-018.json`](feasibility/readiness-dev-018.json). It
+passed through the shared `experiment_readiness.check_readiness` routine and the
+same production artifact consumers used by execution. It supersedes
+`readiness-015.json`, which predates the review corrections. The report is
+explicitly development readiness (`source_clean: false`), not clean-source
+candidate readiness or authorization.
 
-- 75 direct registered inputs authenticated; inherited Seed 643/recovery
+- 65 direct registered inputs authenticated; inherited Seed 643/recovery
   inventory comprised 54 unique registered artifacts.
 - Seed 643 recovery-0002 archive and all 127 members authenticated; no
   original-path fallback occurred.
@@ -45,14 +48,30 @@ exact bytes are committed as
 [`inputs/seed643-experiment-execution-protocol.md`](inputs/seed643-experiment-execution-protocol.md)
 and listed in Seed 644's own input inventory under that snapshot path.
 
+The audit also found 13 other historical paths across the two Seed 643
+worktrees: attempt manifests/failed receipts, the source registration, and
+historical source modules. Their unchanged digest bindings now resolve to
+authenticated members of that same recovery-0002 archive. The immutable
+`inputs/seed643-historical-worktree-inputs/` bundle includes a mapping manifest
+from each original logical path/digest to its verified archive member and
+snapshot path. Seed 644's frozen direct inventory contains the bundle digest
+and archive bindings, not the old worktree paths. Neither historical worktree
+was modified or removed. Readiness verified the production input consumer
+against those snapshots. It also checks the archived evaluator's terminal
+handling, exact terminal outcome sign convention, and current-player-aware
+recursive backup semantics. These support interpreting the primary result as
+finite-cohort **signed heuristic agreement** with common exact W/D/L outcomes,
+not historical-target accuracy, calibrated probability, or playing strength.
+
 The narrow binding adapter verifies the recovery archive and sidecar with the
 shared lifecycle archive verifier, checks the exact member path/size/digest,
 extracts to fresh scratch, byte-compares the extraction with the committed
 snapshot, then supplies that snapshot as a source override to the shared
 production registered-input copier. The unchanged Seed 643 registration still
 uses the original path and hash. The lifecycle's Seed 644 prelaunch inventory
-uses the snapshot path and its same historical digest, so it remains
-rehashable at freeze and execution.
+uses snapshot paths and their unchanged historical digests, so it remains
+rehashable at freeze and execution without retaining either original
+worktree.
 
 Earlier development readiness attempts failed closed while the adapter and
 inventory corrections were being made; they performed no scientific workload.
@@ -89,9 +108,14 @@ metrics, cohort joins, input semantics, and stop rules are frozen in
 [`protocol.md`](protocol.md) and hashed in `registration.json`.
 
 Budgets are one worker; expected 600 seconds; 3,600-second wall limit; 1,800
-CPU-second limit; 8 GiB address-space cap; 16 GiB minimum free disk and scratch
+CPU-second limit; 8 GiB `RLIMIT_AS` virtual-address-space cap (not an RSS cap);
+16 GiB minimum free-disk reserve and a separate 16 GiB maximum scratch-storage
 cap; 1 GiB diagnostic output cap; 20,000 valid bootstrap replicates, with at
-most 2,000,000 resampling attempts. The command performs no inference,
+most 2,000,000 resampling attempts. Readiness estimates input copies and archive
+member extraction separately for execution authentication and independent
+verification; the verifier reports wall, CPU, RSS-observation, and scratch
+telemetry. Lifecycle CPU deltas include child processes; child RSS is identified
+as a process-wide high-water mark, not an attempt-only measurement. The command performs no inference,
 network-forward replay, solver/oracle query, MCTS, self-play, training, or game
 evaluation.
 
