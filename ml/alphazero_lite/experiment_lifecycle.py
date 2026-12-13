@@ -385,6 +385,7 @@ def create_worktree(
     acceptance_criteria: list[str],
     worktree_root: Path = DEFAULT_WORKTREE_ROOT,
     registration_metadata: dict[str, Any] | None = None,
+    existing_worktree: Path | None = None,
 ) -> Path:
     """Create and register a dedicated worktree at an exact base commit."""
     experiment_id = _safe_identity(experiment_id, "experiment_id")
@@ -429,8 +430,51 @@ def create_worktree(
     if registry_path.exists():
         raise FileExistsError("experiment_identity_already_registered")
     target = worktree_root / experiment_id
-    if target.exists():
-        raise FileExistsError("experiment_worktree_path_already_exists")
+    if existing_worktree is None:
+        if target.exists():
+            raise FileExistsError("experiment_worktree_path_already_exists")
+    else:
+        target = target.absolute()
+        if (
+            existing_worktree.absolute() != target
+            or target.is_symlink()
+            or not target.is_dir()
+            or target.resolve(strict=True) != target
+        ):
+            raise ValueError("existing_worktree_path_invalid")
+        entries = [
+            Path(line.split(" ", 1)[1]).resolve()
+            for line in _git(repo_root, "worktree", "list", "--porcelain").splitlines()
+            if line.startswith("worktree ")
+        ]
+        if not entries or target not in entries or target == entries[0]:
+            raise ValueError("existing_worktree_not_linked_to_repository")
+        if (
+            _git(target, "rev-parse", "HEAD") != resolved_base
+            or _git(target, "symbolic-ref", "--short", "HEAD") != branch
+        ):
+            raise ValueError("existing_worktree_branch_or_base_mismatch")
+        operational = target / ".experiment"
+        registration_path = target / registration_repository_path(experiment_id)
+        occupied = (
+            operational / "registration.json",
+            operational / "base-commit.json",
+            operational / "runtime",
+            registration_path,
+        )
+        if (
+            operational.resolve(strict=False) != operational
+            or registration_path.resolve(strict=False) != registration_path
+            or any(path.exists() or path.is_symlink() for path in occupied)
+        ):
+            raise FileExistsError("existing_worktree_registration_path_in_use")
+        ignore = operational / ".gitignore"
+        if ignore.is_symlink() or (
+            ignore.exists()
+            and ignore.read_text(encoding="utf-8")
+            != "/runtime/\n/registration.json\n/base-commit.json\n"
+        ):
+            raise ValueError("existing_worktree_gitignore_not_safe")
     registration = {
         "schema": REGISTRATION_SCHEMA,
         "experiment_id": experiment_id,
@@ -454,22 +498,23 @@ def create_worktree(
         registration.update(registration_metadata)
     _write_create_only(registry_path, registration)
     try:
-        subprocess.run(
-            [
-                "git",
-                "-C",
-                str(repo_root),
-                "worktree",
-                "add",
-                "-b",
-                branch,
-                str(target),
-                resolved_base,
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
+        if existing_worktree is None:
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(repo_root),
+                    "worktree",
+                    "add",
+                    "-b",
+                    branch,
+                    str(target),
+                    resolved_base,
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
         operational_metadata = target / ".experiment"
         permanent_relative = registration_repository_path(experiment_id)
         permanent_registration = target / permanent_relative
@@ -483,9 +528,11 @@ def create_worktree(
                 "base_commit": resolved_base,
             },
         )
-        (operational_metadata / ".gitignore").write_text(
-            "/runtime/\n/registration.json\n/base-commit.json\n", encoding="utf-8"
-        )
+        ignore_path = operational_metadata / ".gitignore"
+        if not ignore_path.exists():
+            ignore_path.write_text(
+                "/runtime/\n/registration.json\n/base-commit.json\n", encoding="utf-8"
+            )
         (target / ".experiment" / "runtime" / "attempts").mkdir(
             parents=True, exist_ok=True
         )
@@ -493,6 +540,8 @@ def create_worktree(
             target / ".experiment" / "base-commit.json", {"commit": resolved_base}
         )
     except BaseException:
+        if existing_worktree is not None:
+            raise
         if target.exists():
             subprocess.run(
                 [
@@ -1662,6 +1711,7 @@ def main() -> None:
     create.add_argument("--branch", required=True)
     create.add_argument("--base-commit", required=True)
     create.add_argument("--worktree-root", type=Path, default=DEFAULT_WORKTREE_ROOT)
+    create.add_argument("--existing-worktree", type=Path)
     freeze = subparsers.add_parser("freeze")
     freeze.add_argument("--worktree", type=Path, required=True)
     freeze.add_argument("--spec", type=Path, required=True)
@@ -1710,6 +1760,7 @@ def main() -> None:
             acceptance_criteria=spec["acceptance_criteria"],
             worktree_root=args.worktree_root,
             registration_metadata=spec.get("registration_metadata"),
+            existing_worktree=args.existing_worktree,
         )
         print(path)
     elif args.action == "freeze":
