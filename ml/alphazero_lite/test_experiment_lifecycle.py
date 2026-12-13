@@ -23,6 +23,182 @@ REPO = Path(__file__).parents[2]
 
 
 class ExperimentLifecycleTests(unittest.TestCase):
+    def test_existing_worktree_registration_failure_preserves_work_and_registry(self):
+        target = self.worktrees / "worker-004"
+        self._git(
+            "worktree",
+            "add",
+            "-b",
+            "experiment/worker-004",
+            str(target),
+            self.base_commit,
+        )
+        (target / "uncommitted.txt").write_text("preserve")
+        original = lifecycle._write_create_only
+
+        def fail_after_registry(path, value):
+            if path.name == "registration.json":
+                raise OSError("synthetic write failure")
+            return original(path, value)
+
+        with patch.object(
+            lifecycle, "_write_create_only", side_effect=fail_after_registry
+        ):
+            with self.assertRaisesRegex(OSError, "synthetic write failure"):
+                lifecycle.create_worktree(
+                    self.repo,
+                    "worker-004",
+                    "experiment/worker-004",
+                    self.base_commit,
+                    hypothesis="Synthetic",
+                    objective="Test failure preservation",
+                    experiment_type="synthetic",
+                    random_seeds=[],
+                    input_artifacts={},
+                    checkpoint_identity=None,
+                    acceptance_criteria=["review"],
+                    worktree_root=self.worktrees,
+                    existing_worktree=target,
+                )
+        self.assertEqual((target / "uncommitted.txt").read_text(), "preserve")
+        self.assertTrue(
+            (self.worktrees / ".experiment-registry" / "worker-004.json").is_file()
+        )
+        self.assertIn(str(target), self._git("worktree", "list", "--porcelain"))
+
+    def test_create_cli_registers_existing_linked_worktree(self):
+        target = self.worktrees / "worker-003"
+        self._git(
+            "worktree",
+            "add",
+            "-b",
+            "experiment/worker-003",
+            str(target),
+            self.base_commit,
+        )
+        spec = self.root / "registration.json"
+        spec.write_text(
+            json.dumps(
+                {
+                    "experiment_id": "worker-003",
+                    "hypothesis": "Synthetic",
+                    "objective": "Test CLI",
+                    "experiment_type": "synthetic",
+                    "random_seeds": [],
+                    "input_artifacts": {},
+                    "checkpoint_identity": None,
+                    "acceptance_criteria": ["review"],
+                }
+            )
+        )
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(REPO / "ml/alphazero_lite/experiment_lifecycle.py"),
+                "create",
+                "--repo",
+                str(self.repo),
+                "--registration",
+                str(spec),
+                "--branch",
+                "experiment/worker-003",
+                "--base-commit",
+                self.base_commit,
+                "--worktree-root",
+                str(self.worktrees),
+                "--existing-worktree",
+                str(target),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        registration, _ = lifecycle.load_worktree_registration(target)
+        self.assertEqual(registration["experiment_id"], "worker-003")
+
+    def test_existing_worktree_registration_refuses_branch_mismatch_and_existing_metadata(
+        self,
+    ):
+        target = self.worktrees / "worker-002"
+        self._git(
+            "worktree",
+            "add",
+            "-b",
+            "experiment/worker-002",
+            str(target),
+            self.base_commit,
+        )
+        options = dict(
+            hypothesis="Synthetic",
+            objective="Test registration",
+            experiment_type="synthetic",
+            random_seeds=[],
+            input_artifacts={},
+            checkpoint_identity=None,
+            acceptance_criteria=["review"],
+            worktree_root=self.worktrees,
+            existing_worktree=target,
+        )
+        with self.assertRaisesRegex(ValueError, "branch_or_base_mismatch"):
+            lifecycle.create_worktree(
+                self.repo, "worker-002", "experiment/wrong", self.base_commit, **options
+            )
+        metadata = target / ".experiment" / "registration.json"
+        metadata.parent.mkdir(parents=True, exist_ok=True)
+        metadata.symlink_to(target / "missing-file")
+        with self.assertRaises((ValueError, FileExistsError)):
+            lifecycle.create_worktree(
+                self.repo,
+                "worker-002",
+                "experiment/worker-002",
+                self.base_commit,
+                **options,
+            )
+        self.assertTrue(metadata.is_symlink())
+        self.assertFalse(
+            (self.worktrees / ".experiment-registry" / "worker-002.json").exists()
+        )
+
+    def test_existing_linked_worktree_can_be_registered_without_discarding_work(self):
+        target = self.worktrees / "worker-001"
+        self._git(
+            "worktree",
+            "add",
+            "-b",
+            "experiment/worker-001",
+            str(target),
+            self.base_commit,
+        )
+        (target / "uncommitted.txt").write_text("preserve")
+        result = lifecycle.create_worktree(
+            self.repo,
+            "worker-001",
+            "experiment/worker-001",
+            self.base_commit,
+            hypothesis="Synthetic",
+            objective="Test registration",
+            experiment_type="synthetic",
+            random_seeds=[],
+            input_artifacts={},
+            checkpoint_identity=None,
+            acceptance_criteria=["review"],
+            worktree_root=self.worktrees,
+            existing_worktree=target,
+        )
+        self.assertEqual(result, target)
+        self.assertEqual((target / "uncommitted.txt").read_text(), "preserve")
+        registration, path = lifecycle.load_worktree_registration(target)
+        self.assertEqual(registration["experiment_id"], "worker-001")
+        self.assertEqual(path, "docs/experiments/worker-001/registration.json")
+        self.assertEqual(registration["base_commit"], self.base_commit)
+        self._git_at(target, "add", ".experiment/.gitignore", path)
+        self._git_at(target, "commit", "-m", "register worker worktree")
+        self.assertEqual(
+            lifecycle._validate_experiment_worktree(target)["experiment_id"],
+            "worker-001",
+        )
+
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory(
             dir=REPO / ".tmp", prefix="experiment-lifecycle-"
